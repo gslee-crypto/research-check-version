@@ -1,9 +1,8 @@
 {
-  "version": "261211",
+  "version": "261211.1",
   "releaseDate": "2026-12-11",
   "pageUrl": "https://gslee-crypto.github.io/research-check-version/",
   "notes": [
-    "이지바로·RCMS 적요 정밀 대조 및 차액 확인 오매칭 차단",
-    "화면 상단 고정 업데이트 배너·강조 팝업 및 사용설명서 최신화"
+    "기능 개선 및 안정화 업데이트"
   ]
 }
