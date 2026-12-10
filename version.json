@@ -1,9 +1,9 @@
 {
-"version": "3.2.0",
-"releaseDate": "2026-12-10",
-"downloadUrl": "https://etri.gov-dooray.com/share/drive-files/kdhawuidbrbd.lZWia1hVSJCVzdF7ILezkA",
-"notes": [
-"이지바로·RCMS 차액 확인 매칭 정확도 개선"
-]
+  "version": "261210",
+  "releaseDate": "2026-12-10",
+  "pageUrl": "https://gslee-crypto.github.io/research-check-version/",
+  "notes": [
+    "이지바로·RCMS 적요 정밀 대조 및 차액 확인 오매칭 차단",
+    "화면 상단 고정 업데이트 배너·강조 팝업 및 사용설명서 최신화"
+  ]
 }
-
