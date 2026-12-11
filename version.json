@@ -1,8 +1,8 @@
 {
-  "version": "261211.7",
+  "version": "261211.8",
   "releaseDate": "2026-12-11",
   "pageUrl": "https://gslee-crypto.github.io/research-check-version/",
   "notes": [
-    "프리셋 복구, 적요 앞 코드 제거 로직 복구, 비목 교차승인 요약표 안내, HTML 저장 초기화 및 잔여 기호 제거"
+    "이지바로·RCMS 표준 열·비목 연결표 내장, 부분 취소 정상 집계, 수동매칭 임시저장 및 잔여 버그 6종 수정"
   ]
 }
