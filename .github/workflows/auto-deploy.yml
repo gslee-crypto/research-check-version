@@ -6,6 +6,7 @@ on:
     paths:
       - "*.html"
       - "!index.html"
+      - "version.json"
   workflow_dispatch:
 
 permissions:
@@ -46,6 +47,35 @@ jobs:
             return 0;
           }
 
+          // 0. 이번 커밋에서 변경된 파일 목록 확인
+          let changedAll = [];
+          try {
+            changedAll = execFileSync(
+              'git',
+              ['-c', 'core.quotepath=false', 'diff-tree', '--no-commit-id', '--name-only', '--diff-filter=AM', '-r', 'HEAD'],
+              { encoding: 'utf8' }
+            )
+              .split(/\r?\n/)
+              .map((f) => f.trim())
+              .filter(Boolean);
+          } catch {}
+
+          // version.json만 단독 수정된 경우: 버전 증가/덮어쓰기 없이 그대로 GitHub Pages에만 즉시 배포
+          const isVersionJsonOnly =
+            process.env.GITHUB_EVENT_NAME === 'push' &&
+            changedAll.length > 0 &&
+            changedAll.every((f) => f === 'version.json') &&
+            fs.existsSync('index.html') &&
+            fs.existsSync('version.json');
+
+          if (isVersionJsonOnly) {
+            fs.mkdirSync('_site', { recursive: true });
+            fs.copyFileSync('index.html', '_site/index.html');
+            fs.copyFileSync('version.json', '_site/version.json');
+            console.log('version.json 단독 수정 감지: 수정된 내용 그대로 GitHub Pages에 즉시 반영합니다.');
+            process.exit(0);
+          }
+
           // 1. 한국 시간(KST) 기준 날짜 계산
           const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
           const yyyy = String(nowKst.getUTCFullYear());
@@ -73,24 +103,16 @@ jobs:
           );
 
           let srcFile = '';
-          try {
-            const changed = execFileSync(
-              'git',
-              ['-c', 'core.quotepath=false', 'diff-tree', '--no-commit-id', '--name-only', '--diff-filter=AM', '-r', 'HEAD'],
-              { encoding: 'utf8' }
-            )
-              .split(/\r?\n/)
-              .map((f) => f.trim())
-              .filter((f) => f && f.toLowerCase().endsWith('.html') && f !== 'index.html' && !f.includes('/'));
-
-            for (const c of changed) {
-              const matched = rootHtmlFiles.find((rf) => rf === c || rf.normalize('NFC') === c.normalize('NFC'));
-              if (matched) {
-                srcFile = matched;
-                break;
-              }
+          const changedHtml = changedAll.filter(
+            (f) => f.toLowerCase().endsWith('.html') && f !== 'index.html' && !f.includes('/')
+          );
+          for (const c of changedHtml) {
+            const matched = rootHtmlFiles.find((rf) => rf === c || rf.normalize('NFC') === c.normalize('NFC'));
+            if (matched) {
+              srcFile = matched;
+              break;
             }
-          } catch {}
+          }
 
           // 수동 실행(workflow_dispatch) 등일 때는 가장 최근 커밋된 HTML 파일 선택
           if (!srcFile && rootHtmlFiles.length) {
@@ -161,6 +183,7 @@ jobs:
             /^create\s+.+\.html$/i,
             /^update\s+.+\.html$/i,
             /^update\s+auto-deploy\.yml$/i,
+            /^update\s+version\.json$/i,
             /^chore:\s*auto-release/i,
           ];
           const notes = rawMsg
