@@ -1,8 +1,8 @@
 {
-  "version": "261211.2",
+  "version": "261211.3",
   "releaseDate": "2026-12-11",
   "pageUrl": "https://gslee-crypto.github.io/research-check-version/",
   "notes": [
-    "기능 개선 및 안정화 업데이트"
+    "프리셋 세부 설정 기본 접힘 적용 및 미매칭·프리셋 불일치 자동 안내 팝업 추가"
   ]
 }
