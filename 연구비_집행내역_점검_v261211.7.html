@@ -5,12 +5,9 @@
   <title>연구비 집행내역 점검</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" onerror="var s=document.createElement('script');s.src='./xlsx.full.min.js';document.head.appendChild(s);"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
     body {
-      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
     }
@@ -460,46 +457,149 @@
   </div>
 
   <!-- 2. 상세 사용설명서 모달 -->
-  <div id="manualModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <h3 class="text-base font-bold text-slate-900">상세 사용설명서</h3>
-          <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">v261211.7</span>
+  <div id="manualModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-blue-50/60 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">?</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">상세 사용설명서</h3>
+              <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">v261211.7</span>
+            </div>
+            <p class="text-[11px] text-slate-500">내부 각계정원장 ↔ 외부 연구비 시스템(이지바로·RCMS) 정밀 대조 가이드</p>
+          </div>
         </div>
-        <button data-close-modal="manualModal" type="button" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+        <button data-close-modal="manualModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 text-lg leading-none transition">✕</button>
       </div>
-      <div class="p-5 overflow-y-auto text-xs text-slate-700 space-y-4 leading-relaxed">
-        <div>
-          <h4 class="font-bold text-slate-900 text-sm mb-1">1. 기본 사용 순서</h4>
-          <ol class="list-decimal list-inside space-y-1">
-            <li><strong>A(내부 각계정원장)</strong>와 <strong>B(외부 이지바로·RCMS)</strong> 엑셀/CSV 파일을 드래그해 올립니다. (여러 파일 동시 선택 가능)</li>
-            <li>상단 슬림 바에서 프리셋(<code>이지바로</code> / <code>RCMS</code>)을 확인한 뒤 <strong>[집행내역 정밀 대조 실행]</strong>을 누릅니다.</li>
-            <li>미매칭 비목이나 다른 시스템 파일이 감지되면 자동으로 안내 팝업이 떠서 원클릭으로 전환·수정할 수 있습니다.</li>
+
+      <div class="p-5 overflow-y-auto text-xs text-slate-700 space-y-5 leading-relaxed">
+
+        <!-- 1. 빠른 시작 -->
+        <section class="rounded-xl border border-blue-200/80 bg-blue-50/30 p-4 space-y-2">
+          <h4 class="font-bold text-blue-900 text-sm flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-blue-600 text-white text-[11px] inline-flex items-center justify-center">1</span>
+            빠른 시작 (3단계)
+          </h4>
+          <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
+            <li><strong>파일 업로드:</strong> 왼쪽 <strong>A(내부 각계정원장)</strong>와 오른쪽 <strong>B(외부 이지바로·RCMS)</strong> 영역에 <code>.xlsx</code> / <code>.xls</code> / <code>.csv</code> 파일을 드래그하거나 클릭해 올립니다. <em>(연차별·월별 여러 파일 동시 선택 가능)</em></li>
+            <li><strong>프리셋 확인:</strong> 파일 업로드 카드 아래 슬림 바에서 프리셋(<code>이지바로</code> / <code>RCMS</code>)을 확인합니다. 열 이름과 헤더 행은 자동 감지되며, 다른 시스템 파일이 감지되거나 미매칭 비목이 있으면 <strong>자동 안내 팝업</strong>이 떠서 원클릭으로 전환·수정할 수 있습니다.</li>
+            <li><strong>정밀 대조 실행:</strong> <strong>[집행내역 정밀 대조 실행]</strong> 버튼을 누르면 KPI 요약, 비목별 금액 차이 비교표, 상세 검토 표가 즉시 생성됩니다.</li>
           </ol>
-        </div>
-        <div>
-          <h4 class="font-bold text-slate-900 text-sm mb-1">2. 정밀 대조 단계</h4>
-          <ul class="list-disc list-inside space-y-1">
-            <li><strong>1단계 (전액 취소 상쇄):</strong> 내부 차변과 대변이 같은 비목·같은 금액으로 상쇄된 건을 자동 정리합니다.</li>
-            <li><strong>2단계 (1:1 정밀 대조):</strong> 비목·금액·적요 유사도 및 날짜 근접도를 바탕으로 내부와 외부 건을 연결합니다.</li>
-            <li><strong>3단계 (반납 차감 일치):</strong> 내부 지출에서 반납(대변)을 뺀 순액이 외부 집행액과 같은 건을 자동 연결합니다.</li>
-            <li><strong>4단계 (분할·합산 일치):</strong> 1건이 여러 건으로 분할 집행되거나 합산된 건(최대 4건 조합)을 자동 매칭합니다.</li>
-            <li><strong>5단계 (비목 불일치 후보):</strong> 금액은 같지만 비목이 다른 건을 찾아 <code>확인 필요</code> 탭에 안내합니다.</li>
+        </section>
+
+        <!-- 2. 정밀 대조 5단계 알고리즘 -->
+        <section class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">2</span>
+            정밀 대조 단계 (자동 매칭 순서)
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p class="font-bold text-slate-900 mb-0.5">0단계 · 수동 매칭 &amp; 외부 반납</p>
+              <p class="text-[11px] text-slate-600">사용자가 직접 연결한 수동 매칭·비목 승인 건을 최우선 반영하고, 외부 음수(-) 반납 행을 내부 대변(수입)과 자동 연결합니다.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p class="font-bold text-slate-900 mb-0.5">1단계 · 전액 취소 상쇄</p>
+              <p class="text-[11px] text-slate-600">내부 원장에서 같은 비목·같은 금액의 차변과 대변(허용 일수 이내)이 서로 상쇄된 전액 취소 건을 자동 정리합니다.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p class="font-bold text-slate-900 mb-0.5">2단계 · 1:1 정밀 대조</p>
+              <p class="text-[11px] text-slate-600">1차로 비목·금액·적요 유사도·날짜 근접도가 높은 건을 연결하고, 2차로 적요가 달라도 비목·금액이 같은 건을 매칭합니다. <em>(출장자 인명·기간 충돌 시 오매칭 자동 차단)</em></p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p class="font-bold text-slate-900 mb-0.5">3단계 · 반납 차감 일치</p>
+              <p class="text-[11px] text-slate-600">내부 지출(차변)에서 일부 반납(대변)을 뺀 순집행액이 외부 집행금액과 일치하는 건을 자동으로 찾아 연결합니다.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p class="font-bold text-slate-900 mb-0.5">4단계 · 분할·합산 일치 (1:N / N:1)</p>
+              <p class="text-[11px] text-slate-600">1건의 지출이 여러 건으로 분할 집행되거나, 여러 건이 1건으로 합산 처리된 경우(최대 4건 조합)를 자동 매칭합니다.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p class="font-bold text-slate-900 mb-0.5">5단계 · 비목 불일치 후보 탐지</p>
+              <p class="text-[11px] text-slate-600">금액은 같지만 내부·외부 비목이 서로 다르게 분류된 건을 자동 추정해 <strong>확인 필요</strong> 탭에 안내합니다.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 결과 화면 및 구분 배지 안내 -->
+        <section class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">3</span>
+            확인 필요 구분 배지 및 작업 버튼 안내
+          </h4>
+          <div class="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5">
+              <span class="inline-block px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-blue-50 text-blue-700 border-blue-200 shrink-0">내부만 존재</span>
+              <p class="flex-1 text-slate-700">내부 각계정원장에는 지출(차변)이 있으나 외부 시스템에 매칭된 건이 없습니다. <strong>[수동 매칭]</strong> 버튼으로 금액이나 비목이 다른 외부 건과 직접 연결할 수 있습니다.</p>
+            </div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5">
+              <span class="inline-block px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">외부만 존재</span>
+              <p class="flex-1 text-slate-700">외부 연구비 시스템에는 집행이 있으나 내부 원장에 매칭되지 않은 건입니다. <strong>[수동 매칭]</strong>으로 내부 미매칭 건과 연결할 수 있습니다.</p>
+            </div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5">
+              <span class="inline-block px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-amber-50 text-amber-800 border-amber-200 shrink-0">비목 불일치</span>
+              <p class="flex-1 text-slate-700">동일 금액의 외부 추정 건이 다른 비목에서 발견된 경우입니다. 같은 거래가 맞으면 <strong>[일치 승인]</strong>, 다른 건과 묶어야 하면 <strong>[다른 건 매칭]</strong>을 누르세요.</p>
+            </div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5">
+              <span class="inline-block px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-purple-50 text-purple-700 border-purple-200 shrink-0">미연결 수입(대변)</span>
+              <p class="flex-1 text-slate-700">상쇄·반납 차감되지 않고 남은 내부 수입(대변)입니다. <strong>[동일금액 N건]</strong>으로 내부 차변 이력을, <strong>[외부내역 조회]</strong>로 0원·취소 포함 외부 전체 이력을 바로 조회할 수 있습니다.</p>
+            </div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5 bg-slate-50/60">
+              <span class="inline-block px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">일치 내역 · 해제</span>
+              <p class="flex-1 text-slate-700">자동 또는 수동으로 매칭된 모든 건은 <strong>일치 내역</strong> 탭에서 <strong>[해제]</strong> 버튼으로 언제든 되돌릴 수 있으며, 날짜가 30일 이상 차이 나면 <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">N일 차이</span> 경고 배지가 표시됩니다.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 프리셋·열 지정·필터 설정 -->
+        <section class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">4</span>
+            프리셋 · 열 지정 · 비목 매칭 &amp; 기간 필터
+          </h4>
+          <ul class="list-disc list-inside space-y-1 text-slate-700">
+            <li><strong>세부 설정 펼치기:</strong> 상단 <strong>[⚙ 프리셋·열 설정 펼치기]</strong>를 열면 열 지정, 비목 연결, 대조 제외 비목, 기간 필터, 고급 매칭 옵션(적요 비교 길이·반납 허용 일수·분할 합산 여부)을 세밀하게 조정할 수 있습니다.</li>
+            <li><strong>비목 매칭 및 제외:</strong> 내부 세목 체크를 해제하거나 외부 비목 체크를 해제하면 해당 비목을 대조 대상에서 제외할 수 있으며, <strong>[저장]</strong>을 누르면 현재 프리셋에 기억됩니다.</li>
+            <li><strong>합계·월계·누계 행 제외:</strong> 엑셀 하단이나 월별 중간에 들어 있는 합계 행을 자동 제외합니다.</li>
+            <li><strong>기간 필터:</strong> 전체 기간 각계정원장을 올린 상태에서 특정 연차나 월 구간만 잘라서 점검할 때 유용합니다.</li>
           </ul>
-        </div>
-        <div>
-          <h4 class="font-bold text-slate-900 text-sm mb-1">3. 실무 편의 기능</h4>
-          <ul class="list-disc list-inside space-y-1">
-            <li><strong>발의번호 원클릭 복사:</strong> 표나 팝업의 발의번호 배지를 클릭하면 즉시 클립보드에 복사됩니다.</li>
-            <li><strong>비목별 요약표 필터:</strong> 요약표에서 비목 행을 클릭하면 하단 3개 탭의 목록과 건수가 해당 비목 기준으로 즉시 필터링됩니다.</li>
-            <li><strong>검토 메모 &amp; Enter 이동:</strong> 메모 입력 후 <code>Enter</code>를 누르면 다음 행 메모 칸으로 자동 이동합니다.</li>
-            <li><strong>100% 로컬 처리:</strong> 업로드한 엑셀 데이터는 외부 서버로 전송되지 않고 내 PC 브라우저에서만 처리됩니다.</li>
+        </section>
+
+        <!-- 5. 저장·백업·공유 및 업데이트 -->
+        <section class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">5</span>
+            엑셀 저장 · 검토 이어하기 · HTML 저장 &amp; 업데이트
+          </h4>
+          <ul class="list-disc list-inside space-y-1 text-slate-700">
+            <li><strong>엑셀 저장 (.xlsx):</strong> <code>비목별 요약</code>(총합계 포함) · <code>확인 필요</code>(체크 여부·검토 메모 포함) · <code>일치 내역</code> · <code>외부 0원·취소</code> 4개 시트가 천단위 콤마 서식 및 자동 필터가 적용된 상태로 저장됩니다.</li>
+            <li><strong>과제 검토 저장/불러오기 (.json):</strong> 체크 상태, 검토 메모, 수동 매칭, 비목 승인, 해제 기록을 과제 단위로 저장해 두었다가 나중에 이어서 점검할 수 있습니다.</li>
+            <li><strong>프리셋 JSON 백업/불러오기:</strong> 직접 만든 사용자 프리셋과 비목 연결 규칙을 다른 PC나 웹 주소로 옮길 때 사용합니다.</li>
+            <li><strong>⬇ HTML 파일 저장:</strong> 현재 설정이 담긴 단독 실행 HTML 파일(버전명 포함)을 PC에 내려받습니다.</li>
+            <li><strong>↻ 업데이트 확인:</strong> 새 버전이 등록되면 상단 배너로 알려주며, 웹 주소 접속 시 새로고침만으로 즉시 최신 버전을 사용할 수 있습니다.</li>
           </ul>
-        </div>
+        </section>
+
+        <!-- 6. 실무 꿀팁 & 보안 -->
+        <section class="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4 space-y-1.5">
+          <h4 class="font-bold text-emerald-900 text-sm flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-emerald-600 text-white text-[11px] inline-flex items-center justify-center">6</span>
+            실무 편의 팁 &amp; 데이터 보안
+          </h4>
+          <ul class="list-disc list-inside space-y-1 text-slate-700">
+            <li><strong>발의번호 원클릭 복사:</strong> 표나 조회 팝업의 <code>발의번호 ⧉</code> 배지를 클릭하면 즉시 클립보드에 복사됩니다.</li>
+            <li><strong>요약표 행 클릭 필터:</strong> 비목별 금액 차이 비교표에서 원하는 비목 행을 클릭하면 하단 3개 탭의 목록과 건수가 해당 비목 기준으로 즉시 필터링됩니다. <em>(한 번 더 클릭 시 해제)</em></li>
+            <li><strong>컬럼 헤더 정렬:</strong> 상세 표의 <code>확인</code>·<code>구분</code>·<code>일자</code>·<code>비목</code>·<code>금액</code> 헤더를 클릭하면 오름차순(▲)/내림차순(▼)으로 정렬됩니다.</li>
+            <li><strong>검토 메모 빠른 입력:</strong> 메모 입력 후 <code>Enter</code>를 누르면 다음 행 메모 칸으로 자동 이동하며, 열려 있는 모든 팝업은 <code>ESC</code> 키로 닫을 수 있습니다.</li>
+            <li><strong>100% 로컬 처리 보안:</strong> 업로드한 엑셀/CSV 파일과 검토 내용은 외부 서버로 전송되지 않고 오직 내 PC 브라우저 메모리에서만 안전하게 처리됩니다.</li>
+          </ul>
+        </section>
+
       </div>
-      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end">
-        <button data-close-modal="manualModal" type="button" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">닫기</button>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+        <span class="text-[11px] text-slate-400">Tip: ESC 키 또는 팝업 바깥 영역 클릭으로 창을 닫을 수 있습니다.</span>
+        <button data-close-modal="manualModal" type="button" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">닫기</button>
       </div>
     </div>
   </div>
@@ -924,7 +1024,6 @@
         return getLocalDateStr(raw);
       }
       if (typeof raw === 'number' && raw > 20000 && raw < 80000) {
-        // Excel serial date (floor integer part to avoid afternoon rounding to next day)
         const serialInt = Math.floor(raw + 1e-6);
         const utcMs = (serialInt - 25569) * 86400 * 1000;
         const dt = new Date(utcMs);
@@ -981,7 +1080,6 @@
       for (const cell of checkCells) {
         if (exactTotalRe.test(cell)) return true;
       }
-      // 날짜가 없고 비목·적요 중 하나가 '합계/소계/월계/누계'로 끝나거나 괄호 표기된 경우
       const hasDate = idxs.date >= 0 && Boolean(parseDateStr(row[idxs.date]));
       if (!hasDate) {
         for (const cell of checkCells) {
@@ -1016,7 +1114,6 @@
     function extractPersonNames(desc, cat = '') {
       const s = String(desc || '');
       const names = new Set();
-      // 출장/여비 문맥이거나 '홍길동 외 N명', '출장자: 홍길동' 같은 명시적 인명 패턴만 추출
       const explicitPatterns = [
         /(?:출장자|참석자|수령인|대상자|신청자|지급대상)\s*[:：]?\s*([가-힣]{2,4})/g,
         /([가-힣]{3})\s*(?:외\s*\d+\s*명|박사|교수|연구원|책임|선임|선생|님)/g,
@@ -1027,7 +1124,6 @@
           if (!NON_NAME_WORDS.has(m[1])) names.add(m[1]);
         }
       }
-      // 출장·여비 비목일 때만 [국내출장] 바로 뒤 3글자 인명 보조 추출
       if (/출장|여비/.test(cat) || /출장/.test(s)) {
         const m = s.match(/출장\]?\s*([가-힣]{3})(?:\s|,|\/|$)/);
         if (m && !NON_NAME_WORDS.has(m[1])) names.add(m[1]);
@@ -1043,7 +1139,6 @@
     function extractEmbeddedDates(desc) {
       const s = String(desc || '');
       const found = new Set();
-      // YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD
       const reFull = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/g;
       let m;
       while ((m = reFull.exec(s)) !== null) {
@@ -1052,7 +1147,6 @@
           found.add(`${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
         }
       }
-      // 기간(~) 문맥 또는 2자리 제로패딩(05.10, 12-03)일 때만 월/일 인정 (1/2, 3/4 분수 오탐 방지)
       const reRange = /(\d{1,2})[-./](\d{1,2})\s*~\s*(\d{1,2})[-./](\d{1,2})/g;
       while ((m = reRange.exec(s)) !== null) {
         const m1 = Number(m[1]), d1 = Number(m[2]), m2 = Number(m[3]), d2 = Number(m[4]);
@@ -1156,7 +1250,6 @@
 
     function persistReviews() {
       try {
-        // 빈 리뷰 항목 자동 정리
         const cleaned = {};
         Object.keys(state.reviews).forEach((k) => {
           const r = state.reviews[k];
@@ -1323,7 +1416,6 @@
           throw new Error('엑셀 라이브러리(SheetJS)를 불러오지 못했습니다. 인터넷 연결을 확인하거나 CSV로 변환해 올려주세요.');
         }
         let wb = XLSX.read(buf, { type: 'array', cellDates: false });
-        // 가장 행 수가 많은 유효 시트 선택
         let chosen = wb.SheetNames[0];
         let maxRows = -1;
         wb.SheetNames.forEach((sn) => {
@@ -1339,7 +1431,7 @@
         });
         sheetName = chosen;
         aoa = XLSX.utils.sheet_to_json(wb.Sheets[chosen], { header: 1, defval: '', raw: true });
-        wb = null; // 메모리 해제
+        wb = null;
       }
 
       if (!aoa.length) throw new Error(`${file.name}: 비어 있는 파일입니다.`);
@@ -1610,7 +1702,6 @@
       } else {
         state.catsA.forEach((c) => {
           if (!presetExclA.has(c) && !state.selectedCatsA.has(c)) {
-            // 새로 등장한 비목은 기본 포함
             if (!state.activeCatMap.hasOwnProperty(c)) state.selectedCatsA.add(c);
           }
         });
@@ -1628,7 +1719,6 @@
           nextMap[ca] = presetMap[ca];
           return;
         }
-        // 자동 이름 매칭 (정확 일치 -> 정규화 일치 -> 포함 일치)
         const exact = state.catsB.find((cb) => cb === ca);
         if (exact) { nextMap[ca] = exact; return; }
         const nA = normalizeCatName(ca);
@@ -1861,7 +1951,6 @@
               matched: false,
             };
 
-            // 회계 보정: 양수 차변 / 음수 대변은 지출 성격, 양수 대변 / 음수 차변은 수입(반납) 성격
             if (debitRaw > 0) {
               debitsA.push({ ...baseObj, key: `AD|${stableFile}|${rowNum}`, amt: debitRaw, debit: debitRaw, credit: 0 });
             } else if (debitRaw < 0) {
@@ -1953,7 +2042,7 @@
         });
         negListB.forEach((b) => {
           const s = ensureSummary(b.cat);
-          s.totalB += b.amt; // 음수 차감
+          s.totalB += b.amt;
         });
 
         const summaryRows = Array.from(summaryMap.values()).map((s) => {
@@ -1966,7 +2055,6 @@
         const checkItems = [];
 
         const mapDebitByKey = new Map(debitsA.map((a) => [a.key, a]));
-        const mapCreditByKey = new Map(creditsA.map((c) => [c.key, c]));
         const mapBByKey = new Map(listB.map((b) => [b.key, b]));
 
         // Stage 0: 사용자 수동 매칭 & 승인된 비목 불일치 우선 적용
@@ -2195,7 +2283,6 @@
 
         // Stage 4: 분할·합산 일치 (1:N 및 N:1)
         if (enableSubset) {
-          // 내부 1건 = 외부 N건
           debitsA.forEach((a) => {
             if (a.matched || state.undoneAutoKeys.has(a.key)) return;
             const candsB = listB
@@ -2227,7 +2314,6 @@
             }
           });
 
-          // 외부 1건 = 내부 N건
           listB.forEach((b) => {
             if (b.matched) return;
             const candsA = debitsA
@@ -2325,7 +2411,6 @@
           });
         });
 
-        // 동일 금액 내부 차변 건수 사전 집계
         const sameAmtCountMap = new Map();
         debitsA.forEach((a) => {
           const k = `${a.cat}|${a.amt}`;
@@ -2410,7 +2495,6 @@
       const r = state.result;
       const t = r.totals;
 
-      // KPI 갱신
       $('kpiInternalNet').textContent = formatWon(t.netA);
       $('kpiInternalSub').textContent = `차변 ${formatWon(t.debitA)} · 대변 ${formatWon(t.creditA)}`;
       $('kpiExternalTotal').textContent = formatWon(t.totalB);
@@ -2547,7 +2631,6 @@
 
       const { checkList, matchedList, zeroList, catF, typeF, q } = getFilteredTabLists();
 
-      // 탭 건수 갱신 (현재 필터 기준 실시간 반영)
       $('tabCheck').textContent = `확인 필요 (${checkList.length})`;
       $('tabMatched').textContent = `일치 내역 (${matchedList.length})`;
       $('tabZero').textContent = `외부 0원·취소 (${zeroList.length})`;
@@ -2562,7 +2645,6 @@
       setTabBtnStyle('tabZero', state.activeTab === 'zero');
       $('detailTypeFilter').classList.toggle('hidden', state.activeTab !== 'check');
 
-      // 활성 필터 배지
       const filterPill = $('activeFilterPill');
       const showTypeFilter = state.activeTab === 'check' && typeF !== 'ALL';
       if (catF !== 'ALL' || q || showTypeFilter) {
@@ -3095,7 +3177,6 @@
         }
       };
 
-      // 시트 1: 비목별 요약
       const rows1 = [['통합 비목', '내부 차변', '내부 대변', '내부 순집행', '외부 집행', '차액 (내부-외부)', '상태']];
       r.summaryRows.forEach((s) => {
         rows1.push([s.cat, s.debitA, s.creditA, s.netA, s.totalB, s.diff, s.diff === 0 ? '일치' : '차액 발생']);
@@ -3105,7 +3186,6 @@
       applySheetFormat(ws1, [1, 2, 3, 4, 5], [30, 16, 16, 16, 16, 18, 12]);
       XLSX.utils.book_append_sheet(wb, ws1, '비목별 요약');
 
-      // 시트 2: 확인 필요
       const rows2 = [['확인여부', '구분', '일자', '비목', '발의번호', '적요', '외부 참고(비목/적요)', '금액', '검토 메모']];
       r.checkItems.forEach((it) => {
         const rev = state.reviews[it.reviewKey] || {};
@@ -3116,7 +3196,6 @@
       applySheetFormat(ws2, [7], [10, 16, 13, 24, 18, 42, 32, 16, 26]);
       XLSX.utils.book_append_sheet(wb, ws2, '확인 필요');
 
-      // 시트 3: 일치 내역
       const rows3 = [['매칭 유형', '내부 일자', '외부 일자', '비목', '발의번호', '내부 적요', '외부 적요', '내부 금액', '외부 금액']];
       r.matchedItems.forEach((it) => {
         rows3.push([it.matchType, it.date, it.dateB, it.cat, it.voucher, it.desc, it.descB, it.amt, it.amtB ?? it.amt]);
@@ -3125,7 +3204,6 @@
       applySheetFormat(ws3, [7, 8], [18, 13, 13, 24, 18, 36, 36, 16, 16]);
       XLSX.utils.book_append_sheet(wb, ws3, '일치 내역');
 
-      // 시트 4: 외부 0원·취소
       const rows4 = [['집행일자', '등록일자', '비목', '적요', '상태', '금액']];
       r.zeroListB.forEach((it) => {
         rows4.push([it.date, it.regDate, it.cat, it.desc, it.statusText || '0원', it.amt]);
@@ -3141,12 +3219,10 @@
     function saveStandaloneHtml() {
       try {
         const clone = document.documentElement.cloneNode(true);
-        // 런타임 주입 스크립트 및 Tailwind 동적 스타일 제거
         clone.querySelectorAll('script[data-bard-client-injected], script[src*="canvas"], iframe').forEach((el) => el.remove());
         clone.querySelectorAll('head style').forEach((st) => {
           if (!st.textContent.includes('.voucher-badge')) st.remove();
         });
-        // 결과/동적 목록 초기화
         const clearIds = ['fileListA', 'fileListB', 'summaryTbody', 'summaryTfoot', 'detailThead', 'detailTbody', 'toastContainer', 'catMappingBody', 'extCatExcludeList'];
         clearIds.forEach((id) => {
           const el = clone.querySelector(`#${id}`);
@@ -3281,15 +3357,12 @@
       renderColumnSelectOptions('B');
       setSettingsOpen(false);
 
-      // 창 바깥 드롭 이탈 방지
       window.addEventListener('dragover', (e) => e.preventDefault());
       window.addEventListener('drop', (e) => e.preventDefault());
 
-      // 드롭존 바인딩
       bindDropZone('dropZoneA', 'fileInputA', 'A');
       bindDropZone('dropZoneB', 'fileInputB', 'B');
 
-      // 파일 개별 삭제 (이벤트 위임)
       ['fileListA', 'fileListB'].forEach((id) => {
         $(id).addEventListener('click', (e) => {
           const btn = e.target.closest('[data-remove-file]');
@@ -3301,11 +3374,9 @@
         });
       });
 
-      // 설정 패널 토글
       $('btnToggleSettingsTop').addEventListener('click', () => setSettingsOpen(!state.settingsOpen));
       $('btnToggleSettingsBar').addEventListener('click', () => setSettingsOpen(!state.settingsOpen));
 
-      // 헤더 주요 버튼
       $('btnSaveHtml').addEventListener('click', saveStandaloneHtml);
       $('btnCheckUpdate').addEventListener('click', () => checkForUpdates(true));
       $('btnOpenManual').addEventListener('click', () => $('manualModal').classList.remove('hidden'));
@@ -3335,7 +3406,6 @@
         );
       });
 
-      // 프리셋 변경
       const onPresetChange = (name) => {
         state.activePreset = name;
         persistPresets();
@@ -3351,7 +3421,6 @@
       $('presetSelect').addEventListener('change', (e) => onPresetChange(e.target.value));
       $('quickPresetSelect').addEventListener('change', (e) => onPresetChange(e.target.value));
 
-      // 프리셋 추가/삭제/저장/백업/초기화
       $('btnAddPreset').addEventListener('click', () => {
         $('newPresetNameInput').value = '';
         $('addPresetModal').classList.remove('hidden');
@@ -3454,7 +3523,6 @@
         ]);
       });
 
-      // 열 지정 변경
       ['date', 'cat', 'voucher', 'desc', 'debit', 'credit'].forEach((f) => {
         $(`colA_${f}`).addEventListener('change', (e) => {
           state.colIdxA[f] = Number(e.target.value);
@@ -3474,7 +3542,6 @@
         });
       });
 
-      // 옵션 및 기간 필터 변경
       ['optExcludeTotals', 'optPrefixLen', 'optRefundDays', 'optEnableSubset', 'optLooseMatch', 'filterStartDate', 'filterEndDate'].forEach((id) => {
         $(id).addEventListener('change', () => {
           if (id === 'optExcludeTotals') extractCategoriesAndBuildMapping(true);
@@ -3487,7 +3554,6 @@
         markConfigDirty();
       });
 
-      // 비목 매칭 이벤트 (위임)
       $('catMappingBody').addEventListener('change', (e) => {
         if (e.target.dataset.catAToggle) {
           const cat = e.target.dataset.catAToggle;
@@ -3526,11 +3592,9 @@
         showToast('비목 자동 매칭을 다시 적용했습니다.', 'info');
       });
 
-      // 실행 버튼
       $('btnRunCompare').addEventListener('click', runComparison);
       $('btnRerunFromBanner').addEventListener('click', runComparison);
 
-      // 요약표 행 클릭 (비목 필터 토글)
       $('summaryTbody').addEventListener('click', (e) => {
         const tr = e.target.closest('[data-summary-cat]');
         if (!tr) return;
@@ -3541,7 +3605,6 @@
         renderDetailTable();
       });
 
-      // 스냅샷 / 엑셀
       $('btnExportSnapshot').addEventListener('click', exportReviewSnapshot);
       $('btnImportSnapshot').addEventListener('click', () => $('snapshotJsonInput').click());
       $('snapshotJsonInput').addEventListener('change', (e) => {
@@ -3550,7 +3613,6 @@
       });
       $('btnDownloadExcel').addEventListener('click', downloadExcel);
 
-      // 상세 탭 전환 & 필터
       $('tabCheck').addEventListener('click', () => { state.activeTab = 'check'; renderDetailTable(); });
       $('tabMatched').addEventListener('click', () => { state.activeTab = 'matched'; renderDetailTable(); });
       $('tabZero').addEventListener('click', () => { state.activeTab = 'zero'; renderDetailTable(); });
@@ -3565,7 +3627,6 @@
         renderDetailTable();
       });
 
-      // 상세 테이블 정렬
       $('detailThead').addEventListener('click', (e) => {
         const th = e.target.closest('[data-sort]');
         if (!th) return;
@@ -3576,7 +3637,6 @@
         renderDetailTable();
       });
 
-      // 상세 테이블 클릭/체크/메모 (이벤트 위임)
       $('detailTbody').addEventListener('click', (e) => {
         const copyEl = e.target.closest('[data-copy-voucher]');
         if (copyEl) {
@@ -3662,7 +3722,6 @@
       });
       window.addEventListener('beforeunload', () => persistReviews());
 
-      // 수동 매칭 모달 이벤트
       $('manualMatchSearch').addEventListener('input', debounce(renderManualMatchCandidates, 150));
       $('manualMatchSameAmtOnly').addEventListener('change', renderManualMatchCandidates);
       $('manualMatchModal').addEventListener('click', (e) => {
@@ -3683,7 +3742,6 @@
         }
       });
 
-      // 동일금액 / 외부 조회 모달 이벤트
       ['sameAmtStart', 'sameAmtEnd'].forEach((id) => $(id).addEventListener('change', renderSameAmtList));
       $('sameAmtSearch').addEventListener('input', debounce(renderSameAmtList, 150));
       $('sameAmtModal').addEventListener('click', (e) => {
@@ -3694,7 +3752,6 @@
       ['extLookupStart', 'extLookupEnd'].forEach((id) => $(id).addEventListener('change', renderExtLookupList));
       $('extLookupSearch').addEventListener('input', debounce(renderExtLookupList, 150));
 
-      // 미매칭 알림 모달 버튼
       $('btnSwitchBetterPreset').addEventListener('click', (e) => {
         const target = e.target.dataset.targetPreset;
         if (target && state.presets[target]) {
@@ -3709,7 +3766,6 @@
         $('catMappingSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
 
-      // 업데이트 배너 및 모달 버튼
       $('btnBannerViewNotes').addEventListener('click', showUpdateModal);
       $('btnBannerOpenLatest').addEventListener('click', openLatestPage);
       $('btnBannerDismiss').addEventListener('click', () => $('updateBanner').classList.add('hidden'));
@@ -3724,15 +3780,18 @@
         showToast('이번 버전 알림을 건너뛰었습니다.', 'info');
       });
 
-      // 공통 모달 닫기 및 ESC 키
       document.querySelectorAll('[data-close-modal]').forEach((btn) => {
         btn.addEventListener('click', () => $(btn.dataset.closeModal).classList.add('hidden'));
+      });
+      ['updateModal', 'manualModal', 'addPresetModal', 'mappingAlertModal', 'manualMatchModal', 'sameAmtModal', 'extLookupModal'].forEach((id) => {
+        $(id).addEventListener('click', (e) => {
+          if (e.target === $(id)) $(id).classList.add('hidden');
+        });
       });
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeAllModals();
       });
 
-      // 초기 업데이트 체크 + 30분 주기 백그라운드 체크
       checkForUpdates(false);
       setInterval(() => {
         if (document.visibilityState === 'visible') checkForUpdates(false);
