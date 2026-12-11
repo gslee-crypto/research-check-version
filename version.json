@@ -1,8 +1,8 @@
 {
-  "version": "261211.9",
+  "version": "261211.17",
   "releaseDate": "2026-12-11",
   "pageUrl": "https://gslee-crypto.github.io/research-check-version/",
   "notes": [
-    "업로드 영역 자동 축소, 중복 UI·모달 통합, 체크박스 부분 갱신 최적화 및 일괄 확인·기간 배지 등 UX 개선"
+    "기능 개선 및 안정화 업데이트"
   ]
 }
