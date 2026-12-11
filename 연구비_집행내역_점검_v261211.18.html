@@ -1,0 +1,3074 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>연구비 집행내역 점검</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" onerror="var s=document.createElement('script');s.src='./xlsx.full.min.js';document.head.appendChild(s);"></script>
+  <style id="appBaseStyle">
+    body {
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .drop-active { border-color: #2563eb !important; background-color: #eff6ff !important; }
+    .voucher-badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 6px;
+      background-color: #f1f5f9; color: #475569; font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      cursor: pointer; transition: background-color 0.15s, color 0.15s;
+    }
+    .voucher-badge:hover { background-color: #dbeafe; color: #1d4ed8; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background-color: #f1f5f9; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 새 버전 안내 배너 -->
+  <div id="updateBanner" class="hidden bg-gradient-to-r from-blue-700 to-indigo-700 text-white px-4 py-2.5 shadow-sm">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 font-bold text-[11px]">NEW</span>
+        <span id="updateBannerText" class="font-medium">새 버전이 등록되었습니다.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnBannerViewNotes" type="button" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition">변경 내역 보기</button>
+        <button id="btnBannerOpenLatest" type="button" class="px-3 py-1 rounded-lg bg-white text-blue-700 hover:bg-blue-50 text-xs font-bold transition">최신 버전 바로 열기 ↗</button>
+        <button id="btnBannerDismiss" type="button" class="p-1 rounded-lg hover:bg-white/15 text-white/80 hover:text-white transition" title="닫기">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 슬림 메인 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            <path d="M8.5 11.2l1.8 1.8 3.5-3.8"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">연구비 집행내역 점검</h1>
+            <span id="appVersionBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-600 border border-slate-200">v261211.18</span>
+          </div>
+          <p class="text-[11px] text-slate-500">내부 각계정원장 ↔ 외부 연구비 시스템(이지바로·RCMS) 정밀 대조 · 100% 브라우저 로컬 처리</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnSaveHtml" type="button" class="px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition">⬇ HTML 저장</button>
+        <button id="btnCheckUpdate" type="button" class="relative px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+          ↻ 업데이트
+          <span id="updateDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white"></span>
+        </button>
+        <button id="btnOpenManual" type="button" class="px-2.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition">사용설명서</button>
+        <button id="btnResetAll" type="button" class="px-2.5 py-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold transition">전체 초기화</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3.5 flex-1">
+
+    <!-- 축소된 파일 업로드 1줄 바 (대조 완료 후 자동 표시) -->
+    <section id="uploadCompactBar" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-3 text-xs min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="w-5 h-5 rounded-md bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">A</span>
+          <span id="compactFileSummaryA" class="font-semibold text-slate-700 truncate max-w-[260px]">내부 파일 없음</span>
+        </div>
+        <span class="text-slate-300">|</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="w-5 h-5 rounded-md bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">B</span>
+          <span id="compactFileSummaryB" class="font-semibold text-slate-700 truncate max-w-[260px]">외부 파일 없음</span>
+        </div>
+      </div>
+      <button id="btnExpandUpload" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition shrink-0">파일 추가 · 변경 ▾</button>
+    </section>
+
+    <!-- 파일 업로드 영역 (전체) -->
+    <section id="uploadExpandedWrap" class="space-y-2">
+      <div id="uploadCollapseHeader" class="hidden flex justify-end">
+        <button id="btnCollapseUpload" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-500 transition">업로드 영역 접기 ▴</button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center">A</span>
+              <h2 class="text-sm font-bold text-slate-800">내부 집행내역 (각계정원장)</h2>
+            </div>
+            <span id="fileCountA" class="text-xs font-medium text-slate-400">파일 미등록</span>
+          </div>
+          <div id="dropZoneA" class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/40 transition">
+            <input id="fileInputA" type="file" multiple="" accept=".xlsx,.xls,.csv" class="hidden">
+            <p class="text-sm font-semibold text-slate-700">클릭하거나 파일을 여기로 드래그하세요</p>
+            <p class="text-xs text-slate-400 mt-1">.xlsx / .xls / .csv · 여러 파일 동시 선택 가능</p>
+          </div>
+          <div id="fileListA" class="space-y-1.5 hidden"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">B</span>
+              <h2 class="text-sm font-bold text-slate-800">외부 집행내역 (이지바로 · RCMS)</h2>
+            </div>
+            <span id="fileCountB" class="text-xs font-medium text-slate-400">파일 미등록</span>
+          </div>
+          <div id="dropZoneB" class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+            <input id="fileInputB" type="file" multiple="" accept=".xlsx,.xls,.csv" class="hidden">
+            <p class="text-sm font-semibold text-slate-700">클릭하거나 파일을 여기로 드래그하세요</p>
+            <p class="text-xs text-slate-400 mt-1">.xlsx / .xls / .csv · 여러 파일 동시 선택 가능</p>
+          </div>
+          <div id="fileListB" class="space-y-1.5 hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 슬림 실행 바 (프리셋 선택 · 기간 필터 배지 · 설정 토글 통합) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5">
+          <label for="quickPresetSelect" class="text-xs font-semibold text-slate-600">프리셋</label>
+          <select id="quickPresetSelect" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="이지바로" selected="">이지바로</option><option value="RCMS">RCMS</option></select>
+        </div>
+        <span id="presetStatusBadge" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">[이지바로] 준비됨 (표준 내장)</span>
+        <span id="activeDateFilterPill" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
+          <span id="activeDateFilterText"></span>
+          <button id="btnClearDateFilterQuick" type="button" class="hover:text-indigo-950 font-bold leading-none" title="기간 필터 해제">✕</button>
+        </span>
+        <span id="headerDetectInfo" class="text-xs text-slate-500 hidden xl:inline"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnToggleSettingsBar" type="button" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">⚙ 세부 설정 펼치기</button>
+        <button id="btnRunCompare" type="button" disabled="disabled" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition">집행내역 정밀 대조 실행</button>
+      </div>
+    </section>
+
+    <!-- 설정 변경 재대조 안내 배너 -->
+    <div id="dirtyConfigBanner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <p class="text-xs font-semibold text-amber-800">열 지정·비목 매칭 또는 필터 설정이 변경되었습니다. 최신 설정을 반영하려면 다시 대조를 실행해 주세요.</p>
+      <button id="btnRerunFromBanner" type="button" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">지금 다시 대조</button>
+    </div>
+
+    <!-- 이전 임시저장 기록 자동 적용 안내 배너 -->
+    <div id="restoredWorkBanner" class="hidden bg-sky-50 border border-sky-200 rounded-2xl px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <p id="restoredWorkText" class="font-semibold text-sky-900"></p>
+      <div class="flex items-center gap-2">
+        <button id="btnClearRestoredWork" type="button" class="px-2.5 py-1 rounded-lg border border-sky-300 bg-white hover:bg-sky-100 text-sky-800 font-semibold transition">임시저장 비우기</button>
+        <button id="btnDismissRestoredBanner" type="button" class="text-sky-500 hover:text-sky-800 font-bold px-1" title="닫기">✕</button>
+      </div>
+    </div>
+
+    <!-- 프리셋·열·비목 세부 설정 패널 (기본 접힘) -->
+    <section id="settingsPanel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-700">선택 프리셋 관리:</span>
+          <span id="settingsPresetName" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">이지바로</span>
+          <button id="btnAddPreset" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">+ 추가</button>
+          <button id="btnDeletePreset" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-600 disabled:opacity-40" disabled="">삭제</button>
+          <button id="btnSavePreset" type="button" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">저장</button>
+          <button id="btnExportPresetJson" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">JSON 백업</button>
+          <button id="btnImportPresetJson" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700" title="프리셋 JSON 파일 또는 이전 버전 HTML 파일에서 프리셋 복구">JSON·이전HTML 불러오기</button>
+          <input id="presetJsonInput" type="file" accept=".json,.html,.htm" class="hidden">
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnResetPresets" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-600">프리셋 초기화</button>
+          <button id="btnClearReviews" type="button" class="px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800">확인 기록 비우기</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+          <input id="optExcludeTotals" type="checkbox" checked="" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+          <span>합계·월계·누계 행 제외</span>
+        </label>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-600">기간 필터:</span>
+          <input id="filterStartDate" type="date" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs">
+          <span class="text-slate-400">~</span>
+          <input id="filterEndDate" type="date" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs">
+          <button id="btnClearDateFilter" type="button" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-semibold">기간 해제</button>
+        </div>
+      </div>
+
+      <details class="rounded-xl border border-slate-200 bg-slate-50/50">
+        <summary class="px-3.5 py-2.5 text-xs font-bold text-slate-700 cursor-pointer select-none">고급 매칭 옵션 (적요 비교 길이 · 반납 허용 일수 · 분할 합산)</summary>
+        <div class="px-3.5 pb-3.5 pt-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <label class="flex flex-col gap-1">
+            <span class="font-semibold text-slate-600">적요 앞 글자 비교 기준</span>
+            <input id="optPrefixLen" type="number" min="3" max="30" value="10" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-semibold text-slate-600">반납·취소 날짜 허용 (±일)</span>
+            <input id="optRefundDays" type="number" min="1" max="365" value="30" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+          </label>
+          <label class="inline-flex items-center gap-2 pt-5 cursor-pointer">
+            <input id="optEnableSubset" type="checkbox" checked="" class="rounded border-slate-300 text-blue-600">
+            <span class="font-semibold text-slate-700">분할·합산 자동 매칭 사용</span>
+          </label>
+          <label class="inline-flex items-center gap-2 pt-5 cursor-pointer">
+            <input id="optLooseMatch" type="checkbox" checked="" class="rounded border-slate-300 text-blue-600">
+            <span class="font-semibold text-slate-700">적요 달라도 비목·금액 같으면 일치</span>
+          </label>
+        </div>
+      </details>
+
+      <!-- 내부 / 외부 열 지정 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-blue-200/80 bg-blue-50/20 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-blue-800">내부 시스템 열 지정 (A)</h3>
+            <span class="text-[11px] text-slate-500">파일 업로드 시 자동 연결</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">날짜</span>
+              <select id="colA_date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">비목/세부항목 *</span>
+              <select id="colA_cat" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">발의번호</span>
+              <select id="colA_voucher" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">적요</span>
+              <select id="colA_desc" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">내부 지출(차변) *</span>
+              <select id="colA_debit" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">내부 수입(대변)</span>
+              <select id="colA_credit" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/20 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-emerald-800">외부 시스템 열 지정 (B)</h3>
+            <span class="text-[11px] text-slate-500">파일 업로드 시 자동 연결</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">집행일자</span>
+              <select id="colB_date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">등록/결의일자</span>
+              <select id="colB_regDate" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">세목/세부항목 *</span>
+              <select id="colB_cat" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">상위 비목 (세목 공란 시)</span>
+              <select id="colB_parentCat" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">적요/사용내역</span>
+              <select id="colB_desc" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-slate-600">집행금액 *</span>
+              <select id="colB_amt" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            </label>
+            <div class="sm:col-span-3 pt-2 border-t border-emerald-200/60 flex flex-wrap items-center gap-2">
+              <label for="colB_status" class="font-semibold text-slate-600 whitespace-nowrap">취소여부/상태 (선택):</label>
+              <select id="colB_status" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white min-w-[180px] flex-1 sm:flex-none"></select>
+              <span class="text-[11px] text-slate-500">※ 0원 행만 취소로 분리 (부분취소 잔액 행은 정상 집행 유지)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 비목 매칭 및 제외 설정 -->
+      <div id="catMappingSection" class="rounded-xl border border-slate-200 p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold text-slate-800">비목(세목) 연결 및 대조 대상 설정</h3>
+            <p class="text-[11px] text-slate-500">내부 세목을 외부 비목과 연결합니다. 대조에서 제외할 비목은 체크를 해제하세요.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <button id="btnSelectAllCatsA" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-600">내부 전체 선택</button>
+            <button id="btnAutoMapCats" type="button" class="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 font-semibold text-blue-700">자동 매칭 재적용</button>
+          </div>
+        </div>
+        <div id="catMappingBody" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+          <p class="text-slate-400 col-span-full py-2">내부·외부 파일을 업로드하면 비목 목록이 자동으로 표시됩니다.</p>
+        </div>
+        <div id="extCatExcludeWrap" class="hidden pt-3 border-t border-slate-100 space-y-2">
+          <span class="text-xs font-bold text-slate-700">외부 비목 포함/제외 (체크 해제 시 외부 집계에서 제외)</span>
+          <div id="extCatExcludeList" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 대조 결과 영역 -->
+    <section id="resultsSection" class="hidden space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <p class="text-xs font-semibold text-slate-500">내부 순집행액 (차변-대변)</p>
+          <p id="kpiInternalNet" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0원</p>
+          <p id="kpiInternalSub" class="text-[11px] text-slate-400 mt-0.5 tabular-nums">차변 0원 · 대변 0원</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <p class="text-xs font-semibold text-slate-500">외부 집행액</p>
+          <p id="kpiExternalTotal" class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">0원</p>
+          <p id="kpiExternalSub" class="text-[11px] text-slate-400 mt-0.5">유효 0건 · 0원/취소 0건</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <p class="text-xs font-semibold text-slate-500">총 차액 (내부 - 외부)</p>
+          <p id="kpiDiffTotal" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0원</p>
+          <p id="kpiDiffSub" class="text-[11px] text-slate-400 mt-0.5">차액 발생 비목 0개</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <p class="text-xs font-semibold text-slate-500">점검 현황</p>
+          <p id="kpiMatchSummary" class="text-xl font-bold text-blue-700 mt-1 tabular-nums">확인 필요 0건</p>
+          <p id="kpiMatchSub" class="text-[11px] text-slate-400 mt-0.5">일치 0건 · 확인 완료 0건</p>
+        </div>
+      </div>
+
+      <!-- 비목별 금액 차이 비교표 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-sm font-bold text-slate-900">비목별 금액 차이 비교표</h2>
+            <span class="text-xs text-slate-400">(행 클릭 시 해당 비목 필터 · 총합계 클릭 시 전체 해제)</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnExportSnapshot" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">과제 검토 저장 (.json)</button>
+            <button id="btnImportSnapshot" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">검토 불러오기</button>
+            <input id="snapshotJsonInput" type="file" accept=".json" class="hidden">
+            <button id="btnDownloadExcel" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">엑셀 저장 (.xlsx)</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">통합 비목</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">내부 차변</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">내부 대변</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">내부 순집행</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">외부 집행</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">차액 (내부-외부)</th>
+                <th class="px-4 py-2.5 font-semibold text-center whitespace-nowrap">상태</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTbody" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="summaryTfoot" class="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 상세 내역 테이블 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="tabCheck" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition bg-blue-600 text-white">확인 필요 (0)</button>
+            <button id="tabMatched" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">일치 내역 (0)</button>
+            <button id="tabZero" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">외부 0원·취소 (0)</button>
+            <span id="activeFilterPill" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-semibold">
+              <span id="activeFilterText"></span>
+              <button id="btnClearActiveFilters" type="button" class="hover:text-blue-900 font-bold">✕</button>
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnBulkToggleCheck" type="button" class="px-2.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition whitespace-nowrap">현재 목록 일괄 확인</button>
+            <select id="detailCatFilter" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 max-w-[220px]">
+              <option value="ALL">전체 비목</option>
+            </select>
+            <select id="detailTypeFilter" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700">
+              <option value="ALL">전체 구분</option>
+              <option value="UNCHECKED">미확인만 보기</option>
+              <option value="CHECKED">확인 완료만 보기</option>
+              <option value="ONLY_A">내부만 존재</option>
+              <option value="ONLY_B">외부만 존재</option>
+              <option value="DIFF_CAT">비목 불일치</option>
+              <option value="CREDIT_UNMATCHED">미연결 수입(대변)</option>
+            </select>
+            <input id="detailSearchInput" type="search" placeholder="적요·발의번호·금액·메모 검색..." class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs w-48 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div id="detailTableWrap" class="overflow-x-auto max-h-[640px] overflow-y-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead id="detailThead" class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0 z-10"></thead>
+            <tbody id="detailTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 1. 업데이트 모달 -->
+  <div id="updateModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-4 text-white flex items-start justify-between">
+        <div>
+          <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-bold">UPDATE</span>
+          <h3 class="text-base font-bold mt-1">새 버전이 준비되었습니다</h3>
+          <p class="text-xs text-blue-100 mt-1">
+            현재 <span id="updateCurVer" class="font-bold text-white">v261211.18</span> → 최신 <span id="updateNewVer" class="font-bold text-amber-300">v261211.18</span>
+            <span id="updateRelDate" class="ml-1 text-blue-200"></span>
+          </p>
+        </div>
+        <button data-close-modal="updateModal" type="button" class="text-white/80 hover:text-white text-lg leading-none">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <p class="text-xs font-bold text-slate-700 mb-1.5">주요 변경 내역</p>
+          <ul id="updateNotesList" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1 list-disc list-inside"></ul>
+        </div>
+        <div id="updateBackupBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+          <p class="text-xs text-amber-900 font-medium">직접 수정·저장한 사용자 프리셋이 있습니다. 필요 시 먼저 JSON으로 백업한 뒤 최신 버전을 열어주세요.</p>
+          <button id="btnUpdateBackupPreset" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">① 프리셋 JSON 백업</button>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <div class="flex items-center gap-2">
+            <button id="btnSkipVersion" type="button" class="text-xs text-slate-400 hover:text-slate-600 underline">이 버전 건너뛰기</button>
+            <button data-close-modal="updateModal" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50">나중에</button>
+          </div>
+          <button id="btnUpdateOpenLatest" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">최신 버전 바로 열기 ↗</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 상세 사용설명서 모달 -->
+  <div id="manualModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-blue-50/60 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">?</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">상세 사용설명서</h3>
+              <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">v261211.18</span>
+            </div>
+            <p class="text-[11px] text-slate-500">내부 각계정원장 ↔ 외부 연구비 시스템(이지바로·RCMS) 정밀 대조 가이드</p>
+          </div>
+        </div>
+        <button data-close-modal="manualModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 text-lg leading-none transition">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto text-xs text-slate-700 space-y-5 leading-relaxed">
+        <section class="rounded-xl border border-blue-200/80 bg-blue-50/30 p-4 space-y-2">
+          <h4 class="font-bold text-blue-900 text-sm flex items-center gap-1.5"><span class="w-5 h-5 rounded-md bg-blue-600 text-white text-[11px] inline-flex items-center justify-center">1</span>빠른 시작 (3단계)</h4>
+          <ol class="list-decimal list-inside space-y-1.5">
+            <li><strong>파일 업로드:</strong> 왼쪽 <strong>A(내부 각계정원장)</strong>와 오른쪽 <strong>B(외부 이지바로·RCMS)</strong> 영역에 <code>.xlsx</code> / <code>.xls</code> / <code>.csv</code> 파일을 드래그하거나 클릭해 올립니다. <em>(여러 파일 동시 선택 가능)</em></li>
+            <li><strong>프리셋 자동 인식:</strong> 외부 파일을 올리면 이지바로·RCMS 양식을 자동 판별하여 열 지정과 비목 연결표를 즉시 적용합니다. 미매칭 항목이 있어도 <strong>[그래도 실행]</strong>으로 바로 대조할 수 있습니다.</li>
+            <li><strong>정밀 대조 실행:</strong> <strong>[집행내역 정밀 대조 실행]</strong>을 누르면 업로드 영역이 슬림하게 접히며 요약 카드, 비목별 비교표, 상세 검토 표가 넓게 표시됩니다.</li>
+          </ol>
+        </section>
+        <section class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5"><span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">2</span>정밀 대조 단계 (0~5단계)</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p class="font-bold text-slate-900 mb-0.5">0단계 · 수동 매칭 &amp; 외부 반납</p><p class="text-[11px] text-slate-600">사용자 수동 매칭·비목 승인을 최우선 반영하고, 외부 음수(-) 반납 행을 내부 대변과 자동 연결합니다.</p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p class="font-bold text-slate-900 mb-0.5">1단계 · 전액 취소 상쇄</p><p class="text-[11px] text-slate-600">내부 원장에서 같은 비목·같은 금액의 차변과 대변(허용 일수 이내)이 상쇄된 취소 건을 정리합니다.</p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p class="font-bold text-slate-900 mb-0.5">2단계 · 1:1 정밀 대조</p><p class="text-[11px] text-slate-600">1차로 비목·금액·적요 유사도·날짜 근접도로 연결하고, 2차로 비목·금액이 같은 건을 매칭합니다. <em>(출장자 인명·기간 충돌 차단)</em></p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p class="font-bold text-slate-900 mb-0.5">3단계 · 반납 차감 일치</p><p class="text-[11px] text-slate-600">내부 지출(차변)에서 반납(대변)을 뺀 순액이 외부 집행액과 같은 건을 자동 연결합니다.</p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p class="font-bold text-slate-900 mb-0.5">4단계 · 분할·합산 일치</p><p class="text-[11px] text-slate-600">1건↔다건 분할·합산 집행(최대 4건 조합)을 자동 매칭합니다.</p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p class="font-bold text-slate-900 mb-0.5">5단계 · 비목 불일치 후보</p><p class="text-[11px] text-slate-600">금액은 같지만 비목이 다르게 분류된 건을 찾아 <strong>확인 필요</strong> 탭에 안내합니다.</p></div>
+          </div>
+        </section>
+        <section class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5"><span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">3</span>구분 배지 및 작업 버튼 안내</h4>
+          <div class="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5"><span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-blue-50 text-blue-700 border-blue-200 shrink-0">내부만 존재</span><p class="flex-1">내부 차변은 있으나 외부에 매칭되지 않은 건입니다. <strong>[수동 매칭]</strong>으로 외부 건과 직접 연결할 수 있습니다.</p></div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5"><span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">외부만 존재</span><p class="flex-1">외부 집행은 있으나 내부 원장에 매칭되지 않은 건입니다. <strong>[수동 매칭]</strong>으로 내부 미매칭 건과 연결할 수 있습니다.</p></div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5"><span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-amber-50 text-amber-800 border-amber-200 shrink-0">비목 불일치</span><p class="flex-1">금액은 같지만 비목이 다른 후보입니다. 같은 거래면 <strong>[일치 승인]</strong>, 다른 건이면 <strong>[다른 건 매칭]</strong>을 사용하세요.</p></div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5"><span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-purple-50 text-purple-700 border-purple-200 shrink-0">미연결 수입(대변)</span><p class="flex-1">남은 내부 대변(수입)입니다. <strong>[동일금액]</strong>·<strong>[외부내역 조회]</strong>로 차변·취소 이력을 즉시 확인할 수 있습니다.</p></div>
+            <div class="p-2.5 flex flex-wrap items-start gap-2.5 bg-slate-50/60"><span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">일치 내역 · 해제</span><p class="flex-1">자동·수동 매칭 건은 <strong>[해제]</strong>로 언제든 되돌릴 수 있으며, 날짜가 30일 이상 차이 나면 <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">N일 차이</span> 배지가 표시됩니다.</p></div>
+          </div>
+        </section>
+        <section class="space-y-1.5">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5"><span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] inline-flex items-center justify-center">4</span>저장 · 백업 · 실무 편의 팁</h4>
+          <ul class="list-disc list-inside space-y-1">
+            <li><strong>프리셋 vs 과제 검토 저장 역할 분리:</strong> 프리셋 백업은 기관 양식(열·비목 연결) 전용이며, 개별 과제의 확인 체크·메모·수동 매칭은 <strong>[과제 검토 저장(.json)]</strong>으로 관리합니다.</li>
+            <li><strong>일괄 확인 &amp; 빠른 필터:</strong> 요약표 비목 행 클릭 시 해당 비목만 필터링되고, <strong>총합계 행 클릭</strong> 시 전체로 돌아옵니다. 필터링된 목록은 <strong>[현재 목록 일괄 확인]</strong>으로 한 번에 처리할 수 있습니다.</li>
+            <li><strong>발의번호 원클릭 복사 &amp; 정렬:</strong> <code>발의번호 ⧉</code> 클릭 시 즉시 복사되며, 표 헤더 클릭으로 정렬할 수 있습니다.</li>
+            <li><strong>100% 로컬 처리:</strong> 업로드한 엑셀 파일은 외부 서버로 전송되지 않고 내 PC 브라우저에서만 안전하게 처리됩니다.</li>
+          </ul>
+        </section>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+        <span class="text-[11px] text-slate-400">Tip: ESC 키 또는 팝업 바깥 영역 클릭으로 창을 닫을 수 있습니다.</span>
+        <button data-close-modal="manualModal" type="button" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 새 프리셋 추가 모달 -->
+  <div id="addPresetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">새 프리셋 추가</h3>
+        <button data-close-modal="addPresetModal" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="space-y-1.5">
+        <label for="newPresetNameInput" class="text-xs font-semibold text-slate-600">프리셋 이름</label>
+        <input id="newPresetNameInput" type="text" placeholder="예: 산학협력단_자체양식 (Enter로 추가)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <p class="text-[11px] text-slate-400">현재 화면의 열 지정과 비목 연결 설정이 새 프리셋으로 복사됩니다.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="addPresetModal" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600">취소</button>
+        <button id="btnConfirmAddPreset" type="button" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">추가</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 미매칭·프리셋 불일치 자동 안내 모달 -->
+  <div id="mappingAlertModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">설정 확인 필요</span>
+          <h3 class="text-sm font-bold text-slate-900 mt-1">자동 연결이 필요한 항목이 있습니다</h3>
+        </div>
+        <button data-close-modal="mappingAlertModal" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div id="mappingAlertBody" class="text-xs text-slate-700 space-y-2 bg-slate-50 border border-slate-200 rounded-xl p-3"></div>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button id="btnSwitchBetterPreset" type="button" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"></button>
+        <button id="btnProceedAnyway" type="button" class="hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">그래도 실행</button>
+        <button id="btnOpenSettingsFromAlert" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">세부 설정 열기</button>
+        <button data-close-modal="mappingAlertModal" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 수동 매칭 모달 -->
+  <div id="manualMatchModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">수동 매칭 대상 선택</h3>
+        <button data-close-modal="manualMatchModal" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <div id="manualMatchSource" class="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="manualMatchSearch" type="search" placeholder="상대방 적요·비목·금액·발의번호 검색..." class="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+            <input id="manualMatchSameAmtOnly" type="checkbox" class="rounded border-slate-300 text-blue-600">
+            <span>동일 금액만 보기</span>
+          </label>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2 font-semibold whitespace-nowrap">일자</th>
+                <th class="px-3 py-2 font-semibold">비목</th>
+                <th class="px-3 py-2 font-semibold">적요 / 상세</th>
+                <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">금액</th>
+                <th class="px-3 py-2 font-semibold text-center whitespace-nowrap">선택</th>
+              </tr>
+            </thead>
+            <tbody id="manualMatchTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 통합 조회 모달 (내부 동일금액 / 외부 전체 내역) -->
+  <div id="lookupModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="lookupModalTitle" class="text-sm font-bold text-slate-900">내역 조회</h3>
+        <button data-close-modal="lookupModal" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <div id="lookupHeader" class="rounded-xl p-3 text-xs border"></div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-600">조회 기간:</span>
+          <input id="lookupStart" type="date" class="px-2 py-1 rounded-lg border border-slate-300">
+          <span>~</span>
+          <input id="lookupEnd" type="date" class="px-2 py-1 rounded-lg border border-slate-300">
+          <button id="btnLookupRange30" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold">±30일</button>
+          <button id="btnLookupRangeAll" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-semibold">전체</button>
+          <input id="lookupSearch" type="search" placeholder="비목·적요·발의번호·금액 검색..." class="flex-1 min-w-[160px] px-2.5 py-1 rounded-lg border border-slate-300">
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead id="lookupThead" class="bg-slate-50 text-slate-600 border-b border-slate-200"></thead>
+            <tbody id="lookupTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. 범용 확인 모달 -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirmModalTitle" class="text-sm font-bold text-slate-900">확인</h3>
+      <p id="confirmModalMessage" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line"></p>
+      <div id="confirmModalActions" class="flex flex-wrap justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 내장 사용자 프리셋 데이터 -->
+  <script id="embeddedConfigData" type="application/json">{"activePreset":"이지바로","presets":{"이지바로":{"builtin":true,"savedAt":"","colNamesA":{"date":"결의일자","cat":"종비용","voucher":"발의번호","desc":"적요","debit":"차변","credit":"대변"},"colNamesB":{"date":"집행일자","regDate":"등록일자","cat":"사용용도","parentCat":"항목","desc":"결의제목","amt":"연구비사용금액","status":"취소여부"},"catMap":{"간접경비":"간접비(비영리)","공공요금":"종합사업관리비/지식재산 창출활동비/그밖의 비용","국내출장비":"국내외출장비","국외출장비":"국내외출장비","국제공동연구개발비":"국제공동연구개발비","내부인건비":"인건비","내부인건비(계)":"인건비","내부인건비(정)":"인건비","문헌구입비/구독료":"종합사업관리비/지식재산 창출활동비/그밖의 비용","사무용품비":"사무용품비,연구환경유지비","수수료":"종합사업관리비/지식재산 창출활동비/그밖의 비용","시험제품/설비 제작비":"연구재료 구입비/연구개발과제 관리비/연구재료 제작비","식대/다과비":"회의비","연구시약 및 재료 구입비/용역":"연구재료 구입비/연구개발과제 관리비/연구재료 제작비","연구용 소프트웨어 구입/활용비":"해당연구에 필요한 기기","연구지원인력인건비":"인건비","클라우드컴퓨팅서비스 이용료":"해당연구에 필요한 기기","학회/세미나 참가비":"교육훈련비(학회, 세미나 참석포함)"},"excludedCatsA":[],"excludedCatsB":[],"options":{"excludeTotals":true,"prefixLen":10,"refundDays":30,"enableSubset":true,"looseMatch":true}},"RCMS":{"builtin":true,"savedAt":"","colNamesA":{"date":"결의일자","cat":"종비용","voucher":"발의번호","desc":"적요","debit":"차변","credit":"대변"},"colNamesB":{"date":"사용일자","regDate":"등록일자","cat":"세부항목","parentCat":"항목","desc":"품목","amt":"사용금액","status":"이체상태"},"catMap":{"간접경비":"간접비","공공요금":"연구활동비 기타비용","교육훈련비":"연구인력 지원비","국내출장비":"출장비","국외출장비":"출장비","내부인건비":"인건비","내부인건비(계)":"인건비","내부인건비(정)":"인건비","사무용품비":"연구실운영비","세미나개최비":"회의비","수수료":"연구활동비 기타비용","시험제품/설비 제작비":"연구재료 제작비","식대/다과비":"회의비","야근/특근 식대":"연구인력 지원비","연구개발서비스 활용비/용역":"외부 전문기술 활용비","연구시설장비 구입설치비":"연구시설 · 장비 구입 · 설치비","연구시약 및 재료 구입비/용역":"연구재료 구입비","연구용 소프트웨어 구입/활용비":"소프트웨어 활용비","연구지원인력인건비":"인건비","연구환경 유지비":"연구실운영비","우편요금/택배비":"연구활동비 기타비용","인쇄/복사/인화비":"연구활동비 기타비용","전문가활용비":"외부 전문기술 활용비","학회/세미나 참가비":"연구인력 지원비"},"excludedCatsA":[],"excludedCatsB":[],"options":{"excludeTotals":true,"prefixLen":10,"refundDays":30,"enableSubset":true,"looseMatch":true}}}}</script>
+
+  <script id="appMainScript">
+  (() => {
+    'use strict';
+
+    const APP_VERSION = '261211.18';
+    const VERSION_JSON_URL = 'https://gslee-crypto.github.io/research-check-version/version.json';
+    const STORAGE_KEYS = {
+      PRESETS: 'rc_presets_v5',
+      ACTIVE_PRESET: 'rc_active_preset_v5',
+      REVIEWS: 'rc_reviews_v2',
+      WORK_STATE: 'rc_work_state_v2',
+      SKIP_VERSION: 'rc_skip_version_v2',
+    };
+    const BUILTIN_PRESET_NAMES = ['이지바로', 'RCMS'];
+
+    const DEFAULT_PRESETS = {
+      '이지바로': {
+        builtin: true,
+        savedAt: '',
+        colNamesA: { date: '결의일자', cat: '종비용', voucher: '발의번호', desc: '적요', debit: '차변', credit: '대변' },
+        colNamesB: { date: '집행일자', regDate: '등록일자', cat: '사용용도', parentCat: '항목', desc: '결의제목', amt: '연구비사용금액', status: '취소여부' },
+        catMap: {
+          '간접경비': '간접비(비영리)',
+          '공공요금': '종합사업관리비/지식재산 창출활동비/그밖의 비용',
+          '국내출장비': '국내외출장비',
+          '국외출장비': '국내외출장비',
+          '국제공동연구개발비': '국제공동연구개발비',
+          '내부인건비': '인건비',
+          '내부인건비(계)': '인건비',
+          '내부인건비(정)': '인건비',
+          '문헌구입비/구독료': '종합사업관리비/지식재산 창출활동비/그밖의 비용',
+          '사무용품비': '사무용품비,연구환경유지비',
+          '수수료': '종합사업관리비/지식재산 창출활동비/그밖의 비용',
+          '시험제품/설비 제작비': '연구재료 구입비/연구개발과제 관리비/연구재료 제작비',
+          '식대/다과비': '회의비',
+          '연구시약 및 재료 구입비/용역': '연구재료 구입비/연구개발과제 관리비/연구재료 제작비',
+          '연구용 소프트웨어 구입/활용비': '해당연구에 필요한 기기',
+          '연구지원인력인건비': '인건비',
+          '클라우드컴퓨팅서비스 이용료': '해당연구에 필요한 기기',
+          '학회/세미나 참가비': '교육훈련비(학회, 세미나 참석포함)',
+        },
+        excludedCatsA: [],
+        excludedCatsB: [],
+        options: { excludeTotals: true, prefixLen: 10, refundDays: 30, enableSubset: true, looseMatch: true },
+      },
+      'RCMS': {
+        builtin: true,
+        savedAt: '',
+        colNamesA: { date: '결의일자', cat: '종비용', voucher: '발의번호', desc: '적요', debit: '차변', credit: '대변' },
+        colNamesB: { date: '사용일자', regDate: '등록일자', cat: '세부항목', parentCat: '항목', desc: '품목', amt: '사용금액', status: '이체상태' },
+        catMap: {
+          '간접경비': '간접비',
+          '공공요금': '연구활동비 기타비용',
+          '교육훈련비': '연구인력 지원비',
+          '국내출장비': '출장비',
+          '국외출장비': '출장비',
+          '내부인건비': '인건비',
+          '내부인건비(계)': '인건비',
+          '내부인건비(정)': '인건비',
+          '사무용품비': '연구실운영비',
+          '세미나개최비': '회의비',
+          '수수료': '연구활동비 기타비용',
+          '시험제품/설비 제작비': '연구재료 제작비',
+          '식대/다과비': '회의비',
+          '야근/특근 식대': '연구인력 지원비',
+          '연구개발서비스 활용비/용역': '외부 전문기술 활용비',
+          '연구시설장비 구입설치비': '연구시설 · 장비 구입 · 설치비',
+          '연구시약 및 재료 구입비/용역': '연구재료 구입비',
+          '연구용 소프트웨어 구입/활용비': '소프트웨어 활용비',
+          '연구지원인력인건비': '인건비',
+          '연구환경 유지비': '연구실운영비',
+          '우편요금/택배비': '연구활동비 기타비용',
+          '인쇄/복사/인화비': '연구활동비 기타비용',
+          '전문가활용비': '외부 전문기술 활용비',
+          '학회/세미나 참가비': '연구인력 지원비',
+        },
+        excludedCatsA: [],
+        excludedCatsB: [],
+        options: { excludeTotals: true, prefixLen: 10, refundDays: 30, enableSubset: true, looseMatch: true },
+      },
+    };
+
+    const COL_HINTS_A = {
+      date: ['결의일자', '전표일자', '거래일자', '회계일자', '집행일자', '일자'],
+      cat: ['종비용', '세목', '비목', '세부항목', '계정과목', '항목', '관리항목명'],
+      voucher: ['발의번호', '결의번호', '전표번호', '문서번호'],
+      desc: ['적요', '내역', '품목', '사용내역', '제목', '비고'],
+      debit: ['차변', '차변금액', '지출', '지출금액', '집행액'],
+      credit: ['대변', '대변금액', '수입', '반납', '입금'],
+    };
+    const COL_HINTS_B = {
+      date: ['사용일자', '집행일자', '거래일자', '지급일자', '결제일자', '일자'],
+      regDate: ['등록일자', '결의일자', '승인일자', '청구일자', '접수일자'],
+      cat: ['세부항목', '사용용도', '세목명', '세목', '세부비목', '비목명', '비목'],
+      parentCat: ['항목', '비목', '대분류', '연구비항목', '상위비목'],
+      desc: ['품목', '결의제목', '거래처', '사용내역', '적요', '내역', '집행내역'],
+      amt: ['사용금액', '연구비사용금액', '집행금액', '지급금액', '인정금액', '금액', '결제금액'],
+      status: ['이체상태', '취소여부', '진행상태', '집행상태', '상태', '취소구분', '처리상태'],
+    };
+
+    const state = {
+      filesA: [],
+      filesB: [],
+      headersA: [],
+      headersB: [],
+      colA: { date: -1, cat: -1, voucher: -1, desc: -1, debit: -1, credit: -1 },
+      colB: { date: -1, regDate: -1, cat: -1, parentCat: -1, desc: -1, amt: -1, status: -1 },
+      presets: {},
+      activePreset: '이지바로',
+      catsA: [],
+      catsB: [],
+      selectedCatsA: new Set(),
+      excludedCatsB: new Set(),
+      activeCatMap: {},
+      reviews: {},
+      manualMatches: [],
+      approvedCrossCats: [],
+      unmatchedOverrides: [],
+      result: null,
+      activeTab: 'check',
+      sortState: { key: 'date', dir: 'asc' },
+      isDirty: false,
+      lastUpdateInfo: null,
+      betterPresetCandidate: null,
+      manualMatchCtx: null,
+      lookupCtx: null,
+      memoSaveTimer: null,
+      searchDebounceTimer: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+    const fmtWon = (n) => `${fmtNum(n)}원`;
+    const deepClone = (o) => JSON.parse(JSON.stringify(o));
+
+    function colIdxToLetter(idx) {
+      let n = Number(idx);
+      if (isNaN(n) || n < 0) return '';
+      let s = '';
+      while (n >= 0) { s = String.fromCharCode((n % 26) + 65) + s; n = Math.floor(n / 26) - 1; }
+      return s;
+    }
+
+    function formatSavedAt(val) {
+      if (!val) return '';
+      const str = String(val).trim();
+      if (!str) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      return str.slice(0, 24);
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = $('toastContainer');
+      const colors = { info: 'bg-slate-800 text-white', success: 'bg-emerald-600 text-white', warn: 'bg-amber-600 text-white', error: 'bg-rose-600 text-white' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold ${colors[type] || colors.info} transition-all duration-200`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2800);
+    }
+
+    function openModal(id) { $(id)?.classList.remove('hidden'); }
+    function closeModal(id) { $(id)?.classList.add('hidden'); }
+
+    function showConfirmModal(title, message, buttons) {
+      $('confirmModalTitle').textContent = title;
+      $('confirmModalMessage').textContent = message;
+      const wrap = $('confirmModalActions');
+      wrap.innerHTML = '';
+      buttons.forEach((b) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = b.label;
+        btn.className = b.className || 'px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50';
+        btn.addEventListener('click', () => { closeModal('confirmModal'); if (b.onClick) b.onClick(); });
+        wrap.appendChild(btn);
+      });
+      openModal('confirmModal');
+    }
+
+    function copyText(text, label = '복사됨') {
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(`${label}: ${text}`, 'success')).catch(() => fallbackCopy(text, label));
+      } else fallbackCopy(text, label);
+    }
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(`${label}: ${text}`, 'success'); } catch { showToast('복사에 실패했습니다.', 'error'); }
+      ta.remove();
+    }
+
+    /* ==================== 업로드 영역 축소/펼침 제어 ==================== */
+    function setUploadCompact(compact) {
+      if (compact && state.filesA.length && state.filesB.length) {
+        $('uploadExpandedWrap').classList.add('hidden');
+        $('uploadCompactBar').classList.remove('hidden');
+      } else {
+        $('uploadCompactBar').classList.add('hidden');
+        $('uploadExpandedWrap').classList.remove('hidden');
+        $('uploadCollapseHeader').classList.toggle('hidden', !(state.result && state.filesA.length && state.filesB.length));
+      }
+    }
+
+    function updateCompactFileSummary() {
+      const mkSummary = (files) => {
+        if (!files.length) return '파일 없음';
+        const rows = files.reduce((s, f) => s + f.rows.length, 0);
+        return files.length === 1
+          ? `${files[0].name} (${fmtNum(rows)}행)`
+          : `${files[0].name} 외 ${files.length - 1}건 (${fmtNum(rows)}행)`;
+      };
+      $('compactFileSummaryA').textContent = mkSummary(state.filesA);
+      $('compactFileSummaryB').textContent = mkSummary(state.filesB);
+    }
+
+    function updateDateFilterPill() {
+      const s = $('filterStartDate').value;
+      const e = $('filterEndDate').value;
+      const pill = $('activeDateFilterPill');
+      if (s || e) {
+        $('activeDateFilterText').textContent = `기간: ${s || '처음'} ~ ${e || '끝'}`;
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    /* ==================== 날짜 / 금액 / 텍스트 파싱 ==================== */
+    function parseAmount(v) {
+      if (v === null || v === undefined || v === '') return 0;
+      if (typeof v === 'number') return isFinite(v) ? Math.round(v) : 0;
+      let s = String(v).trim();
+      if (!s) return 0;
+      let neg = false;
+      if (/^[(\[△▲▼-]/.test(s) || /-$/.test(s)) neg = true;
+      s = s.replace(/[^0-9.]/g, '');
+      if (!s) return 0;
+      const num = Math.round(parseFloat(s));
+      if (isNaN(num)) return 0;
+      return neg ? -Math.abs(num) : num;
+    }
+
+    function parseDateStr(v) {
+      if (v === null || v === undefined || v === '') return '';
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+      }
+      if (typeof v === 'number' && v > 20000 && v < 80000) {
+        const d = new Date(Math.round((Math.floor(v) - 25569) * 86400 * 1000));
+        if (!isNaN(d.getTime())) {
+          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        }
+      }
+      const s = String(v).trim();
+      let m = s.match(/(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      return '';
+    }
+
+    function diffDays(d1, d2) {
+      if (!d1 || !d2) return 9999;
+      const t1 = Date.parse(d1), t2 = Date.parse(d2);
+      if (isNaN(t1) || isNaN(t2)) return 9999;
+      return Math.abs(Math.round((t1 - t2) / 86400000));
+    }
+
+    function getMinDateGap(dateA, dateB, regDateB) {
+      const g1 = diffDays(dateA, dateB);
+      const g2 = regDateB ? diffDays(dateA, regDateB) : 9999;
+      return Math.min(g1, g2);
+    }
+
+    function addDaysStr(dateStr, delta) {
+      if (!dateStr) return '';
+      const t = Date.parse(dateStr);
+      if (isNaN(t)) return '';
+      const d = new Date(t + delta * 86400000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    }
+
+    function isTotalRow(row, catIdx, descIdx) {
+      const cat = String(row[catIdx] ?? '').trim();
+      const desc = String(row[descIdx] ?? '').trim();
+      const first = String(row[0] ?? '').trim();
+      const exactRe = /^(합\s*계|총\s*계|소\s*계|월\s*계|누\s*계|일\s*계|분기계|반기계|전기이월|차기이월|total|subtotal)$/i;
+      const bracketRe = /^[\[\(<（]?(합계|총계|소계|월계|누계|전기이월|차기이월)[\]\)>）]?$/;
+      return [cat, desc, first].some((t) => t && (exactRe.test(t) || bracketRe.test(t)));
+    }
+
+    function stripLeadingCodes(s) {
+      let t = String(s || '').trim();
+      t = t.replace(/^\d{2,4}[-./]\d{1,2}[-./]\d{1,2}\s*/g, '');
+      t = t.replace(/^계정대체\s*[/:\-\s]*/g, '');
+      t = t.replace(/^[\[(][^\]\)]{1,20}[\])]\s*/g, '');
+      t = t.replace(/^[A-Z0-9]{2,6}-\d{2,8}\s*/i, '');
+      return t.trim();
+    }
+
+    function normDesc(s) {
+      return stripLeadingCodes(s).toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+    }
+
+    function descSimilarity(a, b, prefixLen = 10) {
+      const na = normDesc(a), nb = normDesc(b);
+      if (!na || !nb) return 0;
+      if (na === nb) return 1;
+      const pLen = Math.max(3, Math.min(prefixLen, na.length, nb.length));
+      if (na.slice(0, pLen) === nb.slice(0, pLen)) return 0.9;
+      if (na.includes(nb) || nb.includes(na)) return 0.8;
+      let hits = 0;
+      const setA = new Set();
+      for (let i = 0; i < na.length - 1; i++) setA.add(na.slice(i, i + 2));
+      for (let i = 0; i < nb.length - 1; i++) if (setA.has(nb.slice(i, i + 2))) hits++;
+      return setA.size ? (2 * hits) / (setA.size + Math.max(1, nb.length - 1)) : 0;
+    }
+
+    function extractPersonNames(desc, cat) {
+      const s = String(desc || '');
+      const isTravel = /출장|여비|강사|자문|전문가|인건비/.test(String(cat || '') + ' ' + s);
+      const names = new Set();
+      const nonNames = new Set(['국내출장', '국외출장', '출장여비', '회의비', '법인카드', '영수증', '연구비', '간접비', '인건비', '재료비', '시약구입', '항공권', '숙박비', '일비식비', '참가비', '등록비', '수수료', '공공요금', '연구실', '사무용품', '대전시', '유성구', '서울시', '경기도']);
+      const reExplicit = /(?:출장자|참석자|수령인|지급대상|성명|대상자|강사|전문가)\s*[:：]?\s*([가-힣]{2,4})/g;
+      let m;
+      while ((m = reExplicit.exec(s)) !== null) if (!nonNames.has(m[1])) names.add(m[1]);
+      if (isTravel) {
+        const reTravel = /(?:\[[^\]]*출장[^\]]*\]|출장|여비)\s*([가-힣]{3})(?:\s|외|,|\(|$)/g;
+        while ((m = reTravel.exec(s)) !== null) if (!nonNames.has(m[1])) names.add(m[1]);
+      }
+      return Array.from(names);
+    }
+
+    function hasConflictingNames(itemA, itemB) {
+      const na = extractPersonNames(itemA.desc, itemA.catNorm);
+      const nb = extractPersonNames(itemB.desc, itemB.catNorm);
+      if (!na.length || !nb.length) return false;
+      return !na.some((n) => nb.includes(n));
+    }
+
+    function extractEmbeddedDates(desc) {
+      const s = String(desc || '');
+      const dates = new Set();
+      const reYMD = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/g;
+      let m;
+      while ((m = reYMD.exec(s)) !== null) {
+        const mo = Number(m[2]), da = Number(m[3]);
+        if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) dates.add(`${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`);
+      }
+      if (/출장|기간|~|부터/.test(s)) {
+        const reMD = /(?<!\d)(0[1-9]|1[0-2])[./-](0[1-9]|[12]\d|3[01])(?!\d)/g;
+        while ((m = reMD.exec(s)) !== null) dates.add(`${m[1]}-${m[2]}`);
+      }
+      return Array.from(dates);
+    }
+
+    function hasConflictingEmbeddedDates(descA, descB) {
+      const da = extractEmbeddedDates(descA);
+      const db = extractEmbeddedDates(descB);
+      if (!da.length || !db.length) return false;
+      return !da.some((d) => db.includes(d));
+    }
+
+    /* ==================== 프리셋 & 저장소 관리 ==================== */
+    function sanitizePreset(name, raw) {
+      const base = DEFAULT_PRESETS[name] ? deepClone(DEFAULT_PRESETS[name]) : {
+        builtin: false, savedAt: '',
+        colNamesA: { date: '결의일자', cat: '종비용', voucher: '발의번호', desc: '적요', debit: '차변', credit: '대변' },
+        colNamesB: { date: '', regDate: '', cat: '', parentCat: '', desc: '', amt: '', status: '' },
+        catMap: {}, excludedCatsA: [], excludedCatsB: [],
+        options: { excludeTotals: true, prefixLen: 10, refundDays: 30, enableSubset: true, looseMatch: true },
+      };
+      if (!raw || typeof raw !== 'object') return base;
+      const p = deepClone(base);
+      p.builtin = BUILTIN_PRESET_NAMES.includes(name);
+      p.savedAt = formatSavedAt(raw.savedAt || '');
+
+      const srcA = raw.colNamesA || {};
+      const srcB = raw.colNamesB || {};
+      Object.keys(p.colNamesA).forEach((k) => { if (srcA[k]) p.colNamesA[k] = String(srcA[k]); });
+      Object.keys(p.colNamesB).forEach((k) => { if (srcB[k]) p.colNamesB[k] = String(srcB[k]); });
+
+      if (p.builtin) {
+        if (p.colNamesA.cat === '관리항목명') p.colNamesA.cat = '종비용';
+        if (name === 'RCMS' && p.colNamesB.cat === '항목') { p.colNamesB.cat = '세부항목'; p.colNamesB.parentCat = '항목'; }
+        if (name === '이지바로' && p.colNamesB.cat === '항목') { p.colNamesB.cat = '사용용도'; p.colNamesB.parentCat = '항목'; }
+      }
+
+      const rawMap = raw.catMap || raw.categoryMap || raw.catMapping || {};
+      if (rawMap && typeof rawMap === 'object') {
+        Object.entries(rawMap).forEach(([k, v]) => { if (k && v) p.catMap[k] = String(v); });
+      }
+      if (Array.isArray(raw.excludedCatsA)) p.excludedCatsA = raw.excludedCatsA.slice();
+      if (Array.isArray(raw.excludedCatsB)) p.excludedCatsB = raw.excludedCatsB.slice();
+      if (raw.options && typeof raw.options === 'object') {
+        p.options = { ...p.options, ...raw.options };
+        if (raw.options.returnDays && !raw.options.refundDays) p.options.refundDays = Number(raw.options.returnDays);
+        if (typeof raw.options.subsetMatch === 'boolean' && raw.options.enableSubset === undefined) p.options.enableSubset = raw.options.subsetMatch;
+      }
+      return p;
+    }
+
+    function loadPresetsAndState() {
+      state.presets = {};
+      BUILTIN_PRESET_NAMES.forEach((n) => { state.presets[n] = deepClone(DEFAULT_PRESETS[n]); });
+
+      try {
+        const emb = JSON.parse($('embeddedConfigData')?.textContent || '{}');
+        if (emb.presets && typeof emb.presets === 'object') {
+          Object.entries(emb.presets).forEach(([k, v]) => { state.presets[k] = sanitizePreset(k, v); });
+        }
+        if (emb.activePreset && state.presets[emb.activePreset]) state.activePreset = emb.activePreset;
+      } catch {}
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.PRESETS);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === 'object') {
+            Object.entries(parsed).forEach(([k, v]) => { state.presets[k] = sanitizePreset(k, v); });
+          }
+        }
+        const act = localStorage.getItem(STORAGE_KEYS.ACTIVE_PRESET);
+        if (act && state.presets[act]) state.activePreset = act;
+
+        const rev = localStorage.getItem(STORAGE_KEYS.REVIEWS);
+        if (rev) {
+          const pRev = JSON.parse(rev);
+          if (pRev && typeof pRev === 'object') state.reviews = { ...pRev };
+        }
+        const ws = localStorage.getItem(STORAGE_KEYS.WORK_STATE);
+        if (ws) {
+          const pWs = JSON.parse(ws);
+          if (Array.isArray(pWs.manualMatches)) state.manualMatches = pWs.manualMatches;
+          if (Array.isArray(pWs.approvedCrossCats)) state.approvedCrossCats = pWs.approvedCrossCats;
+          if (Array.isArray(pWs.unmatchedOverrides)) state.unmatchedOverrides = pWs.unmatchedOverrides;
+        }
+      } catch {}
+
+      savePresetsToStorage();
+    }
+
+    function savePresetsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PRESETS, JSON.stringify(state.presets));
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_PRESET, state.activePreset);
+      } catch {}
+    }
+
+    function saveReviewsToStorage() {
+      try {
+        const clean = {};
+        Object.entries(state.reviews).forEach(([k, v]) => {
+          if (v && (v.checked || (v.memo && v.memo.trim()))) clean[k] = { checked: !!v.checked, memo: (v.memo || '').trim() };
+        });
+        state.reviews = clean;
+        localStorage.setItem(STORAGE_KEYS.REVIEWS, JSON.stringify(clean));
+      } catch {}
+    }
+
+    function saveWorkStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.WORK_STATE, JSON.stringify({
+          manualMatches: state.manualMatches,
+          approvedCrossCats: state.approvedCrossCats,
+          unmatchedOverrides: state.unmatchedOverrides,
+        }));
+      } catch {}
+    }
+
+    function renderPresetSelects() {
+      const names = Object.keys(state.presets);
+      if (!state.presets[state.activePreset]) state.activePreset = names[0] || '이지바로';
+      $('quickPresetSelect').innerHTML = names.map((n) => `<option value="${escHtml(n)}"${n === state.activePreset ? ' selected' : ''}>${escHtml(n)}</option>`).join('');
+      $('settingsPresetName').textContent = state.activePreset;
+      $('btnDeletePreset').disabled = BUILTIN_PRESET_NAMES.includes(state.activePreset);
+      applyOptionsFromPreset();
+      updatePresetStatusBadge();
+    }
+
+    function applyOptionsFromPreset() {
+      const p = state.presets[state.activePreset];
+      if (!p || !p.options) return;
+      $('optExcludeTotals').checked = p.options.excludeTotals !== false;
+      $('optPrefixLen').value = p.options.prefixLen || 10;
+      $('optRefundDays').value = p.options.refundDays || 30;
+      $('optEnableSubset').checked = p.options.enableSubset !== false;
+      $('optLooseMatch').checked = p.options.looseMatch !== false;
+    }
+
+    function updatePresetStatusBadge() {
+      const p = state.presets[state.activePreset];
+      const badge = $('presetStatusBadge');
+      const savedTxt = p?.savedAt ? `저장: ${p.savedAt}` : '표준 내장';
+
+      if (!state.filesA.length && !state.filesB.length) {
+        badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold';
+        badge.textContent = `[${state.activePreset}] 준비됨 (${savedTxt})`;
+        return;
+      }
+
+      const missingCols = [];
+      if (state.filesA.length && (state.colA.cat < 0 || state.colA.debit < 0)) missingCols.push('내부 필수열');
+      if (state.filesB.length && (state.colB.cat < 0 || state.colB.amt < 0)) missingCols.push('외부 필수열');
+      const emptyCatA = state.filesA.length > 0 && state.catsA.length === 0;
+      const unmappedCount = state.catsA.filter((c) => state.selectedCatsA.has(c) && !state.activeCatMap[c]).length;
+
+      if (missingCols.length || emptyCatA || unmappedCount > 0) {
+        const reasons = [];
+        if (missingCols.length) reasons.push(`열 누락 ${missingCols.length}`);
+        if (emptyCatA) reasons.push('내부 비목 0건');
+        if (unmappedCount > 0) reasons.push(`미매칭 ${unmappedCount}`);
+        badge.className = 'px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold';
+        badge.textContent = `[${state.activePreset}] 확인 필요 (${reasons.join(' · ')})`;
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold';
+        badge.textContent = `[${state.activePreset}] 정상 자동 연결 (${savedTxt})`;
+      }
+    }
+
+    /* ==================== 엑셀 / CSV 파싱 & 헤더 자동 감지 ==================== */
+    function detectHeaderRowIndex(aoa, side) {
+      const hints = side === 'A'
+        ? ['결의일자', '종비용', '발의번호', '적요', '차변', '대변', '비목', '세목', '계정과목']
+        : ['집행일자', '사용일자', '등록일자', '사용용도', '세부항목', '항목', '결의제목', '거래처', '품목', '연구비사용금액', '사용금액', '진행상태', '취소여부', '이체상태'];
+      let bestIdx = 0, bestScore = -1;
+      const limit = Math.min(25, aoa.length);
+      for (let r = 0; r < limit; r++) {
+        const row = aoa[r] || [];
+        let score = 0, nonEmpty = 0;
+        for (const cell of row) {
+          const s = String(cell ?? '').replace(/\s+/g, '');
+          if (!s) continue;
+          nonEmpty++;
+          if (hints.some((h) => s === h)) score += 5;
+          else if (hints.some((h) => s.includes(h))) score += 2;
+        }
+        if (nonEmpty >= 3 && score > bestScore) { bestScore = score; bestIdx = r; }
+      }
+      return bestIdx;
+    }
+
+    function parseCsvText(text) {
+      const rows = [];
+      let row = [], field = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQ) {
+          if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else field += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { row.push(field); field = ''; }
+          else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && text[i + 1] === '\n') i++;
+            row.push(field); rows.push(row); row = []; field = '';
+          } else field += ch;
+        }
+      }
+      if (field.length || row.length) { row.push(field); rows.push(row); }
+      return rows;
+    }
+
+    async function readSpreadsheetFile(file, side) {
+      const buf = await file.arrayBuffer();
+      let aoa = [], sheetName = 'Sheet1';
+      if (/\.csv$/i.test(file.name)) {
+        let text = '';
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+        catch { text = new TextDecoder('euc-kr').decode(buf); }
+        aoa = parseCsvText(text);
+        sheetName = 'CSV';
+      } else {
+        if (typeof XLSX === 'undefined') throw new Error('SheetJS 라이브러리가 로드되지 않았습니다.');
+        let wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        sheetName = wb.SheetNames[0] || 'Sheet1';
+        const ws = wb.Sheets[sheetName];
+        aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        wb = null;
+      }
+      const headerRowIdx = detectHeaderRowIndex(aoa, side);
+      const rawHeaders = (aoa[headerRowIdx] || []).map((c) => String(c ?? '').replace(/\r?\n/g, ' ').trim());
+      const rows = aoa.slice(headerRowIdx + 1).filter((r) => Array.isArray(r) && r.some((c) => String(c ?? '').trim() !== ''));
+      return {
+        uid: `${file.name}__${file.size}__${file.lastModified}`,
+        name: file.name, sheetName, headerRowIdx, headers: rawHeaders, rows,
+      };
+    }
+
+    async function handleFilesUpload(fileList, side) {
+      const arr = Array.from(fileList || []).filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name));
+      if (!arr.length) { showToast('엑셀(.xlsx, .xls) 또는 CSV 파일만 업로드할 수 있습니다.', 'warn'); return; }
+      const target = side === 'A' ? state.filesA : state.filesB;
+      let added = 0;
+      for (const f of arr) {
+        const uid = `${f.name}__${f.size}__${f.lastModified}`;
+        if (target.some((x) => x.uid === uid)) { showToast(`이미 등록된 파일입니다: ${f.name}`, 'warn'); continue; }
+        try {
+          target.push(await readSpreadsheetFile(f, side));
+          added++;
+        } catch (err) {
+          showToast(`파일 읽기 실패 (${f.name}): ${err.message}`, 'error');
+        }
+      }
+      if (!added) return;
+      rebuildSideAfterFileChange(side, side === 'B');
+      showToast(`${side === 'A' ? '내부' : '외부'} 파일 ${added}개 등록 완료`, 'success');
+    }
+
+    function renderFileListUI(side) {
+      const files = side === 'A' ? state.filesA : state.filesB;
+      const listEl = $(side === 'A' ? 'fileListA' : 'fileListB');
+      const countEl = $(side === 'A' ? 'fileCountA' : 'fileCountB');
+      if (!files.length) {
+        listEl.classList.add('hidden'); listEl.innerHTML = '';
+        countEl.textContent = '파일 미등록';
+        countEl.className = 'text-xs font-medium text-slate-400';
+      } else {
+        const totalRows = files.reduce((s, f) => s + f.rows.length, 0);
+        countEl.textContent = `${files.length}개 파일 · ${fmtNum(totalRows)}행`;
+        countEl.className = side === 'A' ? 'text-xs font-bold text-blue-600' : 'text-xs font-bold text-emerald-600';
+        listEl.classList.remove('hidden');
+        listEl.innerHTML = files.map((f, i) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div class="truncate">
+              <span class="font-semibold text-slate-800">${escHtml(f.name)}</span>
+              <span class="text-slate-400 ml-1">(${escHtml(f.sheetName)} · ${f.headerRowIdx + 1}행 헤더 · ${fmtNum(f.rows.length)}행)</span>
+            </div>
+            <button type="button" data-remove-file="${side}:${i}" class="text-slate-400 hover:text-rose-600 font-bold px-1">✕</button>
+          </div>`).join('');
+      }
+
+      const info = [];
+      if (state.filesA.length) info.push(`내부 ${state.filesA[0].headerRowIdx + 1}행`);
+      if (state.filesB.length) info.push(`외부 ${state.filesB[0].headerRowIdx + 1}행`);
+      $('headerDetectInfo').textContent = info.length ? `헤더: ${info.join(' · ')}` : '';
+      $('btnRunCompare').disabled = !(state.filesA.length && state.filesB.length);
+      updateCompactFileSummary();
+      if (!state.filesA.length || !state.filesB.length) setUploadCompact(false);
+    }
+
+    function columnHasData(files, colIdx) {
+      if (colIdx < 0 || !files.length) return false;
+      for (const f of files) {
+        const sample = Math.min(f.rows.length, 80);
+        for (let i = 0; i < sample; i++) {
+          const v = f.rows[i]?.[colIdx];
+          if (v !== undefined && v !== null && String(v).trim() !== '') return true;
+        }
+      }
+      return false;
+    }
+
+    function detectBetterPreset(autoSwitch = false) {
+      if (!state.headersB.length) return null;
+      const bNames = state.headersB.map((h) => h.name);
+      const scorePreset = (name) => {
+        const p = state.presets[name];
+        if (!p) return 0;
+        let sc = 0;
+        const cb = p.colNamesB || {};
+        if (cb.cat && bNames.includes(cb.cat)) sc += 6;
+        if (cb.amt && bNames.includes(cb.amt)) sc += 3;
+        if (cb.desc && bNames.includes(cb.desc)) sc += 3;
+        if (cb.date && bNames.includes(cb.date)) sc += 2;
+        if (cb.status && bNames.includes(cb.status)) sc += 4;
+        if (name === '이지바로') {
+          if (bNames.includes('사용용도')) sc += 6;
+          if (bNames.includes('결의제목')) sc += 5;
+          if (bNames.includes('취소여부')) sc += 4;
+          if (bNames.includes('연구비사용금액')) sc += 3;
+        }
+        if (name === 'RCMS') {
+          if (bNames.includes('세부항목')) sc += 6;
+          if (bNames.includes('이체상태') || bNames.includes('진행상태')) sc += 5;
+          if (bNames.includes('사용금액') || bNames.includes('품목') || bNames.includes('사용일자')) sc += 4;
+        }
+        return sc;
+      };
+      const curScore = scorePreset(state.activePreset);
+      let bestName = state.activePreset, bestScore = curScore;
+      Object.keys(state.presets).forEach((name) => {
+        const sc = scorePreset(name);
+        if (sc > bestScore) { bestScore = sc; bestName = name; }
+      });
+      if (bestName !== state.activePreset && bestScore >= curScore + 2) {
+        if (autoSwitch) {
+          state.activePreset = bestName;
+          savePresetsToStorage();
+          renderPresetSelects();
+          showToast(`외부 파일 양식을 분석해 [${bestName}] 프리셋으로 자동 전환했습니다.`, 'info');
+          return null;
+        }
+        return bestName;
+      }
+      return null;
+    }
+
+    function autoBindCols(side) {
+      const headers = side === 'A' ? state.headersA : state.headersB;
+      const files = side === 'A' ? state.filesA : state.filesB;
+      const preset = state.presets[state.activePreset] || {};
+      const savedNames = (side === 'A' ? preset.colNamesA : preset.colNamesB) || {};
+      const hints = side === 'A' ? COL_HINTS_A : COL_HINTS_B;
+      const colObj = side === 'A' ? state.colA : state.colB;
+
+      const findIdx = (field, needData) => {
+        const wanted = savedNames[field];
+        if (wanted) {
+          const exact = headers.find((h) => h.name === wanted);
+          if (exact && (!needData || columnHasData(files, exact.colIdx))) return exact.colIdx;
+        }
+        const hList = hints[field] || [];
+        for (const h of hList) {
+          const exact = headers.find((x) => x.name.replace(/\s+/g, '') === h);
+          if (exact && (!needData || columnHasData(files, exact.colIdx))) return exact.colIdx;
+        }
+        for (const h of hList) {
+          const partial = headers.find((x) => x.name.replace(/\s+/g, '').includes(h));
+          if (partial && (!needData || columnHasData(files, partial.colIdx))) return partial.colIdx;
+        }
+        return -1;
+      };
+
+      Object.keys(colObj).forEach((field) => {
+        const needData = (side === 'A' && (field === 'cat' || field === 'debit')) || (side === 'B' && (field === 'cat' || field === 'amt'));
+        colObj[field] = findIdx(field, needData);
+      });
+    }
+
+    function renderColSelects(side) {
+      const headers = side === 'A' ? state.headersA : state.headersB;
+      const colObj = side === 'A' ? state.colA : state.colB;
+      const prefix = side === 'A' ? 'colA_' : 'colB_';
+      const opts = ['<option value="-1">-- 미지정 --</option>']
+        .concat(headers.map((h) => `<option value="${h.colIdx}">${escHtml(h.name)} (${colIdxToLetter(h.colIdx)}열)</option>`))
+        .join('');
+      Object.keys(colObj).forEach((k) => {
+        const sel = $(prefix + k);
+        if (!sel) return;
+        sel.innerHTML = opts;
+        sel.value = String(colObj[k]);
+      });
+    }
+
+    function rebuildSideAfterFileChange(side, tryAutoSwitchPreset = false) {
+      const files = side === 'A' ? state.filesA : state.filesB;
+      const headerMap = new Map();
+      files.forEach((f) => {
+        f.headers.forEach((name, idx) => {
+          const clean = String(name || '').trim();
+          if (clean && !headerMap.has(clean)) headerMap.set(clean, idx);
+        });
+      });
+      const list = Array.from(headerMap.entries()).map(([name, colIdx]) => ({ name, colIdx }));
+      if (side === 'A') state.headersA = list; else state.headersB = list;
+
+      renderFileListUI(side);
+      if (side === 'B' && tryAutoSwitchPreset) detectBetterPreset(true);
+      autoBindCols('A');
+      autoBindCols('B');
+      renderColSelects('A');
+      renderColSelects('B');
+      extractCategoriesAndBuildMapping(false, false);
+      updatePresetStatusBadge();
+      if (state.result) markDirty();
+      if (!state.filesA.length || !state.filesB.length) $('dirtyConfigBanner').classList.add('hidden');
+    }
+
+    /* ==================== 비목 추출 및 매칭 UI ==================== */
+    function resolveFileColIdx(file, globalColIdx, headersList) {
+      if (globalColIdx < 0) return -1;
+      const target = headersList.find((h) => h.colIdx === globalColIdx);
+      if (!target) return globalColIdx;
+      const exact = file.headers.indexOf(target.name);
+      return exact >= 0 ? exact : globalColIdx;
+    }
+
+    function normCat(s) {
+      return String(s || '').toLowerCase().replace(/[\s·,./()\-_]/g, '');
+    }
+
+    function extractCategoriesAndBuildMapping(preserveExistingMap = true, preserveSelection = true) {
+      const p = state.presets[state.activePreset] || {};
+      const excludeTotals = $('optExcludeTotals').checked;
+      const setA = new Set(), setB = new Set();
+
+      if (state.filesA.length && state.colA.cat >= 0) {
+        state.filesA.forEach((f) => {
+          const cIdx = resolveFileColIdx(f, state.colA.cat, state.headersA);
+          const dIdx = resolveFileColIdx(f, state.colA.desc, state.headersA);
+          f.rows.forEach((r) => {
+            if (excludeTotals && isTotalRow(r, cIdx, dIdx)) return;
+            const c = String(r[cIdx] ?? '').trim();
+            if (c) setA.add(c);
+          });
+        });
+      }
+      if (state.filesB.length && state.colB.cat >= 0) {
+        state.filesB.forEach((f) => {
+          const cIdx = resolveFileColIdx(f, state.colB.cat, state.headersB);
+          const pIdx = resolveFileColIdx(f, state.colB.parentCat, state.headersB);
+          const dIdx = resolveFileColIdx(f, state.colB.desc, state.headersB);
+          f.rows.forEach((r) => {
+            if (excludeTotals && isTotalRow(r, cIdx, dIdx)) return;
+            let c = String(r[cIdx] ?? '').trim();
+            if (!c && pIdx >= 0) c = String(r[pIdx] ?? '').trim();
+            if (c) setB.add(c);
+          });
+        });
+      }
+
+      const prevCatsA = new Set(state.catsA);
+      state.catsA = Array.from(setA).sort((a, b) => a.localeCompare(b, 'ko'));
+      state.catsB = Array.from(setB).sort((a, b) => a.localeCompare(b, 'ko'));
+
+      const exclA = new Set(p.excludedCatsA || []);
+      if (!preserveSelection) {
+        state.selectedCatsA = new Set(state.catsA.filter((c) => !exclA.has(c)));
+        state.excludedCatsB = new Set((p.excludedCatsB || []).filter((c) => setB.has(c)));
+      } else {
+        const nextSel = new Set();
+        state.catsA.forEach((c) => {
+          if (state.selectedCatsA.has(c) || (!prevCatsA.has(c) && !exclA.has(c))) nextSel.add(c);
+        });
+        state.selectedCatsA = nextSel;
+      }
+
+      const savedMap = p.catMap || {};
+      const nextMap = {};
+      state.catsA.forEach((ca) => {
+        if (preserveExistingMap && state.activeCatMap[ca] && (setB.has(state.activeCatMap[ca]) || state.activeCatMap[ca] === ca || state.activeCatMap[ca] === savedMap[ca])) {
+          nextMap[ca] = state.activeCatMap[ca];
+          return;
+        }
+        if (savedMap[ca] && setB.has(savedMap[ca])) { nextMap[ca] = savedMap[ca]; return; }
+        if (savedMap[ca]) {
+          const normSaved = normCat(savedMap[ca]);
+          const found = state.catsB.find((cb) => normCat(cb) === normSaved || normCat(cb).includes(normSaved) || normSaved.includes(normCat(cb)));
+          nextMap[ca] = found || savedMap[ca];
+          return;
+        }
+        if (setB.has(ca)) { nextMap[ca] = ca; return; }
+        const nA = normCat(ca);
+        const exactNorm = state.catsB.find((cb) => normCat(cb) === nA);
+        if (exactNorm) { nextMap[ca] = exactNorm; return; }
+        const partial = state.catsB.find((cb) => {
+          const nB = normCat(cb);
+          return nA.length >= 2 && nB.length >= 2 && (nB.includes(nA) || nA.includes(nB));
+        });
+        nextMap[ca] = partial || '';
+      });
+      state.activeCatMap = nextMap;
+      renderCategoryMappingUI();
+      updatePresetStatusBadge();
+    }
+
+    function renderCategoryMappingUI() {
+      const body = $('catMappingBody');
+      if (!state.catsA.length) {
+        body.innerHTML = '<p class="text-slate-400 col-span-full py-2">내부·외부 파일을 업로드하면 비목 목록이 자동으로 표시됩니다.</p>';
+      } else {
+        body.innerHTML = state.catsA.map((ca) => {
+          const checked = state.selectedCatsA.has(ca);
+          const mapped = state.activeCatMap[ca] || '';
+          const warn = checked && !mapped && state.catsB.length > 0;
+          const isPresetZeroExt = mapped && !state.catsB.includes(mapped) && mapped !== ca;
+          const opts = [
+            `<option value="">-- 미매칭 (선택 필요) --</option>`,
+            ...(isPresetZeroExt ? [`<option value="${escHtml(mapped)}" selected>${escHtml(mapped)} (프리셋 적용 · 외부 0건)</option>`] : []),
+            `<option value="${escHtml(ca)}"${mapped === ca && !state.catsB.includes(ca) ? ' selected' : ''}>${escHtml(ca)} (내부 단독 유지)</option>`,
+            ...state.catsB.map((cb) => `<option value="${escHtml(cb)}"${mapped === cb ? ' selected' : ''}>${escHtml(cb)}</option>`),
+          ].join('');
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${warn ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200 bg-white'}">
+              <label class="inline-flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                <input type="checkbox" data-cat-a-check="${escHtml(ca)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-blue-600 shrink-0" />
+                <span class="font-semibold truncate ${checked ? 'text-slate-800' : 'text-slate-400 line-through'}" title="${escHtml(ca)}">${escHtml(ca)}</span>
+              </label>
+              <span class="text-slate-400 shrink-0">→</span>
+              <select data-cat-a-map="${escHtml(ca)}" class="px-2 py-1 rounded-lg border ${warn ? 'border-amber-400 bg-white' : 'border-slate-300 bg-slate-50'} text-xs max-w-[230px] w-52 truncate">
+                ${opts}
+              </select>
+            </div>`;
+        }).join('');
+      }
+
+      const extWrap = $('extCatExcludeWrap');
+      const extList = $('extCatExcludeList');
+      if (!state.catsB.length) {
+        extWrap.classList.add('hidden'); extList.innerHTML = '';
+      } else {
+        extWrap.classList.remove('hidden');
+        extList.innerHTML = state.catsB.map((cb) => {
+          const included = !state.excludedCatsB.has(cb);
+          return `
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer ${included ? 'border-slate-200 bg-slate-50 text-slate-700' : 'border-rose-200 bg-rose-50 text-rose-500 line-through'}">
+              <input type="checkbox" data-cat-b-inc="${escHtml(cb)}" ${included ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600" />
+              <span>${escHtml(cb)}</span>
+            </label>`;
+        }).join('');
+      }
+    }
+
+    function markDirty() {
+      state.isDirty = true;
+      if (state.result) $('dirtyConfigBanner').classList.remove('hidden');
+    }
+
+    /* ==================== 정밀 대조 엔진 ==================== */
+    function findSubsetSum(pool, targetAmt, maxLen = 4, refItem = null) {
+      const candidates = pool
+        .filter((x) => !x.matched && x.amt > 0 && x.amt < targetAmt && (!refItem || !hasConflictingNames(refItem, x)))
+        .sort((a, b) => {
+          if (!refItem) return b.amt - a.amt;
+          const ga = getMinDateGap(refItem.date, a.date, a.regDate || '');
+          const gb = getMinDateGap(refItem.date, b.date, b.regDate || '');
+          return ga - gb || b.amt - a.amt;
+        })
+        .slice(0, 18);
+
+      let found = null;
+      function dfs(start, chosen, sum) {
+        if (found) return;
+        if (sum === targetAmt && chosen.length >= 2) { found = chosen.slice(); return; }
+        if (chosen.length >= maxLen || sum > targetAmt) return;
+        for (let i = start; i < candidates.length; i++) {
+          if (sum + candidates[i].amt > targetAmt) continue;
+          chosen.push(candidates[i]);
+          dfs(i + 1, chosen, sum + candidates[i].amt);
+          chosen.pop();
+          if (found) return;
+        }
+      }
+      dfs(0, [], 0);
+      return found;
+    }
+
+    function checkPreRunAlerts() {
+      const better = detectBetterPreset(false);
+      const missingA = state.colA.cat < 0 || state.colA.debit < 0;
+      const missingB = state.colB.cat < 0 || state.colB.amt < 0;
+      const emptyCatA = state.catsA.length === 0;
+      const unmapped = state.catsA.filter((c) => state.selectedCatsA.has(c) && !state.activeCatMap[c]);
+
+      if (!better && !missingA && !missingB && !emptyCatA && !unmapped.length) return true;
+
+      const msgs = [];
+      if (better) msgs.push(`<p>업로드된 외부 파일은 <strong>[${escHtml(better)}]</strong> 프리셋 양식에 더 잘 맞습니다.</p>`);
+      if (missingA || missingB) msgs.push(`<p>필수 열(비목 또는 금액)이 연결되지 않았습니다.</p>`);
+      if (emptyCatA) msgs.push(`<p>내부 파일에서 추출된 비목이 0건입니다. <strong>내부 비목 열</strong>이 올바른지 확인해 주세요.</p>`);
+      if (unmapped.length) {
+        msgs.push(`<p>외부 비목과 연결되지 않은 내부 세목이 <strong>${unmapped.length}개</strong> 있습니다. (${escHtml(unmapped.slice(0, 5).join(', '))}${unmapped.length > 5 ? ' 외' : ''})</p>`);
+      }
+
+      const canProceed = !missingA && !missingB && !emptyCatA;
+      if (canProceed) {
+        msgs.push(`<p class="text-slate-500 pt-1">미매칭 세목은 내부 세목명 그대로 대조됩니다. <strong>그래도 대조를 실행하시겠습니까?</strong></p>`);
+      }
+
+      $('mappingAlertBody').innerHTML = msgs.join('');
+      const swBtn = $('btnSwitchBetterPreset');
+      if (better) {
+        state.betterPresetCandidate = better;
+        swBtn.textContent = `[${better}] 프리셋으로 전환`;
+        swBtn.classList.remove('hidden');
+      } else {
+        state.betterPresetCandidate = null;
+        swBtn.classList.add('hidden');
+      }
+      $('btnProceedAnyway').classList.toggle('hidden', !canProceed);
+      openModal('mappingAlertModal');
+      return false;
+    }
+
+    function runComparison(skipAlert = false) {
+      if (!state.filesA.length || !state.filesB.length) {
+        showToast('내부(A)와 외부(B) 파일을 모두 업로드해 주세요.', 'warn');
+        return;
+      }
+      const startDate = $('filterStartDate').value;
+      const endDate = $('filterEndDate').value;
+      if (startDate && endDate && startDate > endDate) {
+        showToast('기간 필터의 시작일이 종료일보다 늦습니다.', 'warn');
+        return;
+      }
+      if (!skipAlert && !checkPreRunAlerts()) return;
+
+      const excludeTotals = $('optExcludeTotals').checked;
+      const prefixLen = Math.max(3, Number($('optPrefixLen').value) || 10);
+      const refundDays = Math.max(1, Number($('optRefundDays').value) || 30);
+      const enableSubset = $('optEnableSubset').checked;
+      const looseMatch = $('optLooseMatch').checked;
+
+      const debitsA = [], creditsA = [], listB = [], zeroListB = [], extReturnsB = [];
+      const fileCountMapA = {}, fileCountMapB = {};
+
+      // 내부 파싱
+      state.filesA.forEach((f) => {
+        const tag = `${f.name}#${(fileCountMapA[f.name] = (fileCountMapA[f.name] || 0) + 1)}`;
+        const iDate = resolveFileColIdx(f, state.colA.date, state.headersA);
+        const iCat = resolveFileColIdx(f, state.colA.cat, state.headersA);
+        const iVoucher = resolveFileColIdx(f, state.colA.voucher, state.headersA);
+        const iDesc = resolveFileColIdx(f, state.colA.desc, state.headersA);
+        const iDebit = resolveFileColIdx(f, state.colA.debit, state.headersA);
+        const iCredit = resolveFileColIdx(f, state.colA.credit, state.headersA);
+
+        f.rows.forEach((r, rIdx) => {
+          if (excludeTotals && isTotalRow(r, iCat, iDesc)) return;
+          const origCat = String(r[iCat] ?? '').trim();
+          if (!origCat || !state.selectedCatsA.has(origCat)) return;
+          const date = iDate >= 0 ? parseDateStr(r[iDate]) : '';
+          if (startDate && date && date < startDate) return;
+          if (endDate && date && date > endDate) return;
+
+          const catNorm = state.activeCatMap[origCat] || origCat;
+          const voucher = iVoucher >= 0 ? String(r[iVoucher] ?? '').trim() : '';
+          const desc = iDesc >= 0 ? String(r[iDesc] ?? '').trim() : '';
+          const rawDebit = iDebit >= 0 ? parseAmount(r[iDebit]) : 0;
+          const rawCredit = iCredit >= 0 ? parseAmount(r[iCredit]) : 0;
+
+          let effDebit = 0, effCredit = 0;
+          if (rawDebit > 0) effDebit += rawDebit; else if (rawDebit < 0) effCredit += Math.abs(rawDebit);
+          if (rawCredit > 0) effCredit += rawCredit; else if (rawCredit < 0) effDebit += Math.abs(rawCredit);
+
+          const baseKey = `A|${tag}|${f.headerRowIdx + 2 + rIdx}`;
+          if (effDebit > 0) debitsA.push({ key: `${baseKey}|D`, date, origCat, catNorm, voucher, desc, amt: effDebit, file: f.name, matched: false });
+          if (effCredit > 0) creditsA.push({ key: `${baseKey}|C`, date, origCat, catNorm, voucher, desc, amt: effCredit, file: f.name, matched: false });
+        });
+      });
+
+      // 외부 파싱 (0원만 취소 분리, 부분취소 잔액>0은 정상 집행 유지)
+      state.filesB.forEach((f) => {
+        const tag = `${f.name}#${(fileCountMapB[f.name] = (fileCountMapB[f.name] || 0) + 1)}`;
+        const iDate = resolveFileColIdx(f, state.colB.date, state.headersB);
+        const iReg = resolveFileColIdx(f, state.colB.regDate, state.headersB);
+        const iCat = resolveFileColIdx(f, state.colB.cat, state.headersB);
+        const iParent = resolveFileColIdx(f, state.colB.parentCat, state.headersB);
+        const iDesc = resolveFileColIdx(f, state.colB.desc, state.headersB);
+        const iAmt = resolveFileColIdx(f, state.colB.amt, state.headersB);
+        const iStatus = resolveFileColIdx(f, state.colB.status, state.headersB);
+
+        f.rows.forEach((r, rIdx) => {
+          if (excludeTotals && isTotalRow(r, iCat, iDesc)) return;
+          let catNorm = String(r[iCat] ?? '').trim();
+          if (!catNorm && iParent >= 0) catNorm = String(r[iParent] ?? '').trim();
+          if (!catNorm || state.excludedCatsB.has(catNorm)) return;
+          const date = iDate >= 0 ? parseDateStr(r[iDate]) : '';
+          const regDate = iReg >= 0 ? parseDateStr(r[iReg]) : '';
+          const effDate = date || regDate;
+          if (startDate && effDate && effDate < startDate) return;
+          if (endDate && effDate && effDate > endDate) return;
+
+          const desc = iDesc >= 0 ? String(r[iDesc] ?? '').trim() : '';
+          const amt = iAmt >= 0 ? parseAmount(r[iAmt]) : 0;
+          const status = iStatus >= 0 ? String(r[iStatus] ?? '').trim() : '';
+          const isCancelText = /^(예|y|yes|true)$/i.test(status) || /취소|반려/.test(status);
+          const item = {
+            key: `B|${tag}|${f.headerRowIdx + 2 + rIdx}`,
+            date, regDate, catNorm, desc, amt, status,
+            isPartialCancel: amt > 0 && isCancelText,
+            file: f.name, matched: false,
+          };
+
+          if (amt === 0) zeroListB.push(item);
+          else if (amt < 0) extReturnsB.push({ ...item, amt: Math.abs(amt), origAmt: amt });
+          else listB.push(item);
+        });
+      });
+
+      const matched = [];
+      const unmatchBlockPairs = new Set(state.unmatchedOverrides.map((u) => `${u.keyA}||${u.keyB}`));
+      const isBlocked = (kA, kB) => unmatchBlockPairs.has(`${kA}||${kB}`);
+
+      const mapA = new Map(debitsA.map((x) => [x.key, x]));
+      const mapB = new Map(listB.map((x) => [x.key, x]));
+      let restoredWorkCount = 0;
+
+      // Stage 0a: 수동 매칭 & 비목 불일치 승인
+      state.manualMatches.forEach((m) => {
+        const a = mapA.get(m.keyA), b = mapB.get(m.keyB);
+        if (a && b && !a.matched && !b.matched) {
+          a.matched = true; b.matched = true; restoredWorkCount++;
+          matched.push({
+            id: `MAN|${a.key}|${b.key}`, matchType: '수동 매칭', isManual: true,
+            keyA: a.key, keyB: b.key, date: a.date, dateB: b.date, regDateB: b.regDate,
+            catNorm: a.catNorm, catB: b.catNorm, origCat: a.origCat, voucher: a.voucher,
+            desc: a.desc, descB: b.desc, amt: a.amt, amtB: b.amt,
+            gapDays: getMinDateGap(a.date, b.date, b.regDate),
+          });
+        }
+      });
+
+      state.approvedCrossCats.forEach((m) => {
+        const a = mapA.get(m.keyA), b = mapB.get(m.keyB);
+        if (a && b && !a.matched && !b.matched) {
+          a.matched = true; b.matched = true; restoredWorkCount++;
+          matched.push({
+            id: `CROSS|${a.key}|${b.key}`, matchType: '비목 불일치 승인', isCrossApproved: true,
+            keyA: a.key, keyB: b.key, date: a.date, dateB: b.date, regDateB: b.regDate,
+            catNorm: a.catNorm, catB: b.catNorm, origCat: a.origCat, voucher: a.voucher,
+            desc: a.desc, descB: b.desc, amt: a.amt, amtB: b.amt,
+            gapDays: getMinDateGap(a.date, b.date, b.regDate),
+          });
+        }
+      });
+
+      // Stage 0b: 외부 음수(-) 반납 ↔ 내부 대변(수입)
+      extReturnsB.forEach((rb) => {
+        let best = null, bestScore = -1;
+        creditsA.forEach((c) => {
+          if (c.matched || c.catNorm !== rb.catNorm || c.amt !== rb.amt) return;
+          const gap = getMinDateGap(c.date, rb.date, rb.regDate);
+          const sc = descSimilarity(c.desc, rb.desc, prefixLen) * 100 - Math.min(gap, 365);
+          if (sc > bestScore) { bestScore = sc; best = c; }
+        });
+        if (best) {
+          best.matched = true; rb.matched = true;
+          matched.push({
+            id: `RET|${best.key}|${rb.key}`, matchType: '반납·취소 일치',
+            keyA: best.key, keyB: rb.key, date: best.date, dateB: rb.date, regDateB: rb.regDate,
+            catNorm: best.catNorm, catB: rb.catNorm, origCat: best.origCat, voucher: best.voucher,
+            desc: best.desc, descB: rb.desc, amt: -best.amt, amtB: rb.origAmt,
+            gapDays: getMinDateGap(best.date, rb.date, rb.regDate),
+          });
+        }
+      });
+
+      // Stage 1: 내부 전액 취소 상쇄
+      creditsA.forEach((c) => {
+        if (c.matched) return;
+        let best = null, bestScore = -1;
+        debitsA.forEach((d) => {
+          if (d.matched || d.catNorm !== c.catNorm || d.amt !== c.amt) return;
+          const gap = diffDays(d.date, c.date);
+          if (gap > refundDays) return;
+          const sc = descSimilarity(d.desc, c.desc, prefixLen) * 100 - gap;
+          if (sc > bestScore) { bestScore = sc; best = d; }
+        });
+        if (best) {
+          best.matched = true; c.matched = true;
+          matched.push({
+            id: `OFF|${best.key}|${c.key}`, matchType: '내부 전액취소 상쇄',
+            keyA: best.key, keyB: c.key, date: best.date, dateB: c.date, regDateB: '',
+            catNorm: best.catNorm, catB: c.catNorm, origCat: best.origCat, voucher: best.voucher,
+            desc: best.desc, descB: `[대변 상쇄] ${c.desc}`, amt: best.amt, amtB: best.amt,
+            gapDays: diffDays(best.date, c.date),
+          });
+        }
+      });
+
+      // 외부 금액별 인덱스
+      const listBByAmt = new Map();
+      listB.forEach((b) => {
+        if (b.matched) return;
+        if (!listBByAmt.has(b.amt)) listBByAmt.set(b.amt, []);
+        listBByAmt.get(b.amt).push(b);
+      });
+
+      // Stage 2: 1:1 정밀 매칭
+      const runOneToOne = (requireDescSim) => {
+        debitsA.forEach((a) => {
+          if (a.matched) return;
+          const cands = listBByAmt.get(a.amt);
+          if (!cands) return;
+          let best = null, bestScore = -99999;
+          for (const b of cands) {
+            if (b.matched || b.catNorm !== a.catNorm || isBlocked(a.key, b.key)) continue;
+            if (hasConflictingNames(a, b) || hasConflictingEmbeddedDates(a.desc, b.desc)) continue;
+            const sim = descSimilarity(a.desc, b.desc, prefixLen);
+            if (requireDescSim && sim < 0.35) continue;
+            const gap = getMinDateGap(a.date, b.date, b.regDate);
+            const sc = sim * 200 - Math.min(gap, 500);
+            if (sc > bestScore) { bestScore = sc; best = b; }
+          }
+          if (best) {
+            a.matched = true; best.matched = true;
+            matched.push({
+              id: `M11|${a.key}|${best.key}`, matchType: requireDescSim ? '1:1 정밀 일치' : '1:1 금액·비목 일치',
+              keyA: a.key, keyB: best.key, date: a.date, dateB: best.date, regDateB: best.regDate,
+              catNorm: a.catNorm, catB: best.catNorm, origCat: a.origCat, voucher: a.voucher,
+              desc: a.desc, descB: best.desc, amt: a.amt, amtB: best.amt,
+              isPartialCancel: best.isPartialCancel,
+              gapDays: getMinDateGap(a.date, best.date, best.regDate),
+            });
+          }
+        });
+      };
+      runOneToOne(true);
+      if (looseMatch) runOneToOne(false);
+
+      // Stage 3: 반납 차감 일치
+      debitsA.forEach((a) => {
+        if (a.matched) return;
+        let bestPair = null, bestScore = -99999;
+        for (const c of creditsA) {
+          if (c.matched || c.catNorm !== a.catNorm || c.amt >= a.amt) continue;
+          const netAmt = a.amt - c.amt;
+          const bCands = listBByAmt.get(netAmt);
+          if (!bCands) continue;
+          const cGap = diffDays(a.date, c.date);
+          if (cGap > refundDays) continue;
+          for (const b of bCands) {
+            if (b.matched || b.catNorm !== a.catNorm || isBlocked(a.key, b.key)) continue;
+            if (hasConflictingNames(a, b)) continue;
+            const bGap = getMinDateGap(a.date, b.date, b.regDate);
+            const sc = descSimilarity(a.desc, b.desc, prefixLen) * 150 - Math.min(bGap, 365) - cGap;
+            if (sc > bestScore) { bestScore = sc; bestPair = { c, b }; }
+          }
+        }
+        if (bestPair) {
+          const { c, b } = bestPair;
+          a.matched = true; c.matched = true; b.matched = true;
+          matched.push({
+            id: `NET|${a.key}|${b.key}`, matchType: '반납 차감 일치',
+            keyA: a.key, keyB: b.key, date: a.date, dateB: b.date, regDateB: b.regDate,
+            catNorm: a.catNorm, catB: b.catNorm, origCat: a.origCat, voucher: a.voucher,
+            desc: `${a.desc} (반납 -${fmtNum(c.amt)}원)`, descB: b.desc, amt: b.amt, amtB: b.amt,
+            isPartialCancel: b.isPartialCancel,
+            gapDays: getMinDateGap(a.date, b.date, b.regDate),
+          });
+        }
+      });
+
+      // Stage 4: 분할·합산 일치 (catNorm별 Map 사전 그룹화 최적화)
+      if (enableSubset) {
+        const unmBByCat = new Map();
+        listB.forEach((b) => {
+          if (b.matched) return;
+          if (!unmBByCat.has(b.catNorm)) unmBByCat.set(b.catNorm, []);
+          unmBByCat.get(b.catNorm).push(b);
+        });
+        debitsA.forEach((a) => {
+          if (a.matched) return;
+          const poolB = (unmBByCat.get(a.catNorm) || []).filter((b) => !b.matched && !isBlocked(a.key, b.key));
+          if (poolB.length < 2) return;
+          const sub = findSubsetSum(poolB, a.amt, 4, a);
+          if (sub) {
+            a.matched = true;
+            sub.forEach((b) => { b.matched = true; });
+            matched.push({
+              id: `SUBA|${a.key}|${sub.map((x) => x.key).join(',')}`, matchType: `분할 일치 (1:${sub.length})`,
+              keyA: a.key, keyB: sub[0].key, keysB: sub.map((x) => x.key),
+              date: a.date, dateB: sub[0].date, regDateB: sub[0].regDate,
+              catNorm: a.catNorm, catB: a.catNorm, origCat: a.origCat, voucher: a.voucher,
+              desc: a.desc, descB: sub.map((x) => `${x.desc || '(적요없음)'}(${fmtNum(x.amt)})`).join(' + '),
+              amt: a.amt, amtB: a.amt, gapDays: getMinDateGap(a.date, sub[0].date, sub[0].regDate),
+            });
+          }
+        });
+
+        const unmAByCat = new Map();
+        debitsA.forEach((a) => {
+          if (a.matched) return;
+          if (!unmAByCat.has(a.catNorm)) unmAByCat.set(a.catNorm, []);
+          unmAByCat.get(a.catNorm).push(a);
+        });
+        listB.forEach((b) => {
+          if (b.matched) return;
+          const poolA = (unmAByCat.get(b.catNorm) || []).filter((a) => !a.matched && !isBlocked(a.key, b.key));
+          if (poolA.length < 2) return;
+          const sub = findSubsetSum(poolA, b.amt, 4, b);
+          if (sub) {
+            b.matched = true;
+            sub.forEach((a) => { a.matched = true; });
+            matched.push({
+              id: `SUBB|${sub.map((x) => x.key).join(',')}|${b.key}`, matchType: `합산 일치 (${sub.length}:1)`,
+              keyA: sub[0].key, keysA: sub.map((x) => x.key), keyB: b.key,
+              date: sub[0].date, dateB: b.date, regDateB: b.regDate,
+              catNorm: b.catNorm, catB: b.catNorm, origCat: sub[0].origCat, voucher: sub.map((x) => x.voucher).filter(Boolean).join(', '),
+              desc: sub.map((x) => `${x.desc || '(적요없음)'}(${fmtNum(x.amt)})`).join(' + '), descB: b.desc,
+              amt: b.amt, amtB: b.amt, gapDays: getMinDateGap(sub[0].date, b.date, b.regDate),
+            });
+          }
+        });
+      }
+
+      // Stage 5: 비목 불일치 후보
+      const crossPairs = [];
+      const crossUsedB = new Set();
+      debitsA.forEach((a) => {
+        if (a.matched) return;
+        const cands = listBByAmt.get(a.amt);
+        if (!cands) return;
+        let best = null, bestScore = -99999;
+        for (const b of cands) {
+          if (b.matched || crossUsedB.has(b.key) || b.catNorm === a.catNorm || isBlocked(a.key, b.key)) continue;
+          if (hasConflictingNames(a, b)) continue;
+          const gap = getMinDateGap(a.date, b.date, b.regDate);
+          const sc = descSimilarity(a.desc, b.desc, prefixLen) * 150 - Math.min(gap, 365);
+          if (sc > bestScore) { bestScore = sc; best = b; }
+        }
+        if (best) { crossUsedB.add(best.key); crossPairs.push({ a, b: best }); }
+      });
+
+      // 확인 필요 목록
+      const checks = [];
+      const crossSetA = new Set(crossPairs.map((p) => p.a.key));
+      crossPairs.forEach(({ a, b }) => {
+        checks.push({
+          id: `DIFF|${a.key}|${b.key}`, type: 'DIFF_CAT', label: '비목 불일치',
+          keyA: a.key, keyB: b.key, date: a.date, dateB: b.date, regDateB: b.regDate,
+          catNorm: a.catNorm, catB: b.catNorm, origCat: a.origCat, voucher: a.voucher,
+          desc: a.desc, descB: b.desc, amt: a.amt,
+        });
+      });
+      debitsA.forEach((a) => {
+        if (a.matched || crossSetA.has(a.key)) return;
+        checks.push({
+          id: `ONLYA|${a.key}`, type: 'ONLY_A', label: '내부만 존재',
+          keyA: a.key, keyB: '', date: a.date, dateB: '', regDateB: '',
+          catNorm: a.catNorm, catB: '', origCat: a.origCat, voucher: a.voucher,
+          desc: a.desc, descB: '', amt: a.amt,
+        });
+      });
+      listB.forEach((b) => {
+        if (b.matched || crossUsedB.has(b.key)) return;
+        checks.push({
+          id: `ONLYB|${b.key}`, type: 'ONLY_B', label: '외부만 존재',
+          keyA: '', keyB: b.key, date: b.date || b.regDate, dateB: b.date, regDateB: b.regDate,
+          catNorm: b.catNorm, catB: b.catNorm, origCat: '', voucher: '',
+          desc: b.desc, descB: b.desc, amt: b.amt, isPartialCancel: b.isPartialCancel,
+        });
+      });
+      creditsA.forEach((c) => {
+        if (c.matched) return;
+        checks.push({
+          id: `CRED|${c.key}`, type: 'CREDIT_UNMATCHED', label: '미연결 수입(대변)',
+          keyA: c.key, keyB: '', date: c.date, dateB: '', regDateB: '',
+          catNorm: c.catNorm, catB: '', origCat: c.origCat, voucher: c.voucher,
+          desc: c.desc, descB: '', amt: c.amt,
+        });
+      });
+
+      // 비목별 요약
+      const summaryMap = new Map();
+      const ensureSum = (cat) => {
+        if (!summaryMap.has(cat)) summaryMap.set(cat, { cat, debitA: 0, creditA: 0, netA: 0, extB: 0, diff: 0, crossApproved: 0 });
+        return summaryMap.get(cat);
+      };
+      debitsA.forEach((a) => { ensureSum(a.catNorm).debitA += a.amt; });
+      creditsA.forEach((c) => { ensureSum(c.catNorm).creditA += c.amt; });
+      listB.forEach((b) => { ensureSum(b.catNorm).extB += b.amt; });
+      extReturnsB.forEach((rb) => { ensureSum(rb.catNorm).extB += rb.origAmt; });
+      matched.forEach((m) => {
+        if (m.isCrossApproved) {
+          if (summaryMap.has(m.catNorm)) summaryMap.get(m.catNorm).crossApproved++;
+          if (m.catB && m.catB !== m.catNorm && summaryMap.has(m.catB)) summaryMap.get(m.catB).crossApproved++;
+        }
+      });
+
+      const summary = Array.from(summaryMap.values()).map((s) => {
+        s.netA = s.debitA - s.creditA;
+        s.diff = s.netA - s.extB;
+        return s;
+      }).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || a.cat.localeCompare(b.cat, 'ko'));
+
+      const sameAmtCountMap = new Map();
+      debitsA.forEach((d) => { sameAmtCountMap.set(d.amt, (sameAmtCountMap.get(d.amt) || 0) + 1); });
+
+      state.result = { debitsA, creditsA, listB, zeroListB, extReturnsB, matched, checks, summary, sameAmtCountMap };
+      state.isDirty = false;
+      $('dirtyConfigBanner').classList.add('hidden');
+      $('resultsSection').classList.remove('hidden');
+      setUploadCompact(true);
+
+      // 이전 임시저장 기록 자동 적용 안내
+      const restoredReviewCnt = checks.filter((c) => state.reviews[c.id] && (state.reviews[c.id].checked || state.reviews[c.id].memo)).length;
+      const totalRestored = restoredWorkCount + restoredReviewCnt;
+      if (!skipAlert && totalRestored > 0) {
+        const parts = [];
+        if (restoredReviewCnt > 0) parts.push(`확인·메모 ${restoredReviewCnt}건`);
+        if (restoredWorkCount > 0) parts.push(`수동매칭·승인 ${restoredWorkCount}건`);
+        $('restoredWorkText').textContent = `브라우저에 임시 저장된 이전 작업 기록(${parts.join(', ')})이 적용되었습니다. 다른 과제 파일이라면 비워주세요.`;
+        $('restoredWorkBanner').classList.remove('hidden');
+      } else if (totalRestored === 0) {
+        $('restoredWorkBanner').classList.add('hidden');
+      }
+
+      populateDetailCatFilter();
+      renderResultUI();
+      showToast(`정밀 대조 완료 — 일치 ${matched.length}건 · 확인 필요 ${checks.length}건`, 'success');
+    }
+
+    /* ==================== 결과 UI 렌더링 ==================== */
+    function populateDetailCatFilter() {
+      const sel = $('detailCatFilter');
+      const prev = sel.value || 'ALL';
+      const cats = state.result.summary.map((s) => s.cat);
+      sel.innerHTML = ['<option value="ALL">전체 비목</option>']
+        .concat(cats.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`)).join('');
+      sel.value = cats.includes(prev) ? prev : 'ALL';
+    }
+
+    function updateCheckedKpiOnly() {
+      if (!state.result) return;
+      const checkedCount = state.result.checks.filter((x) => state.reviews[x.id]?.checked).length;
+      $('kpiMatchSub').textContent = `일치 ${fmtNum(state.result.matched.length)}건 · 확인 완료 ${fmtNum(checkedCount)}건`;
+      updateBulkCheckButtonLabel();
+    }
+
+    function updateBulkCheckButtonLabel() {
+      const btn = $('btnBulkToggleCheck');
+      if (state.activeTab !== 'check' || !state.result) { btn.classList.add('hidden'); return; }
+      const list = getFilteredList('check');
+      btn.classList.toggle('hidden', list.length === 0);
+      const allChecked = list.length > 0 && list.every((x) => state.reviews[x.id]?.checked);
+      btn.textContent = allChecked ? `현재 목록 일괄 해제 (${list.length})` : `현재 목록 일괄 확인 (${list.length})`;
+    }
+
+    function renderResultUI() {
+      if (!state.result) return;
+      const wrap = $('detailTableWrap');
+      const prevScroll = wrap ? wrap.scrollTop : 0;
+
+      const { summary, matched, checks, zeroListB, listB } = state.result;
+      const totDebit = summary.reduce((s, r) => s + r.debitA, 0);
+      const totCredit = summary.reduce((s, r) => s + r.creditA, 0);
+      const totNet = totDebit - totCredit;
+      const totExt = summary.reduce((s, r) => s + r.extB, 0);
+      const totDiff = totNet - totExt;
+      const diffCats = summary.filter((r) => r.diff !== 0).length;
+      const checkedCount = checks.filter((x) => state.reviews[x.id]?.checked).length;
+
+      $('kpiInternalNet').textContent = fmtWon(totNet);
+      $('kpiInternalSub').textContent = `차변 ${fmtWon(totDebit)} · 대변 ${fmtWon(totCredit)}`;
+      $('kpiExternalTotal').textContent = fmtWon(totExt);
+      $('kpiExternalSub').textContent = `유효 ${fmtNum(listB.length)}건 · 0원/취소 ${fmtNum(zeroListB.length)}건`;
+      $('kpiDiffTotal').textContent = fmtWon(totDiff);
+      $('kpiDiffTotal').className = `text-xl font-bold mt-1 tabular-nums ${totDiff === 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      $('kpiDiffSub').textContent = `차액 발생 비목 ${diffCats}개`;
+      $('kpiMatchSummary').textContent = `확인 필요 ${fmtNum(checks.length)}건`;
+      $('kpiMatchSub').textContent = `일치 ${fmtNum(matched.length)}건 · 확인 완료 ${fmtNum(checkedCount)}건`;
+
+      renderSummaryTable();
+      renderDetailSection();
+      if (wrap) wrap.scrollTop = prevScroll;
+    }
+
+    function renderSummaryTable() {
+      const tbody = $('summaryTbody');
+      const tfoot = $('summaryTfoot');
+      const summary = state.result.summary;
+      const curCat = $('detailCatFilter').value;
+
+      if (!summary.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">표시할 비목 집계 내역이 없습니다.</td></tr>';
+        tfoot.innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = summary.map((r) => {
+        const active = curCat === r.cat;
+        const diffCls = r.diff === 0 ? 'text-slate-400' : 'text-rose-600 font-bold';
+        const statusBadge = r.diff === 0
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">일치</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">차액 발생</span>';
+        const crossBadge = r.crossApproved > 0
+          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold" title="비목 불일치 승인 건이 포함되어 원장 기준 차액이 남을 수 있습니다">교차승인 ${r.crossApproved}건</span>` : '';
+        return `
+          <tr data-sum-cat="${escHtml(r.cat)}" class="cursor-pointer transition ${active ? 'bg-blue-50/80' : 'hover:bg-slate-50'}">
+            <td class="px-4 py-2.5 font-semibold text-slate-800">${escHtml(r.cat)}${crossBadge}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap text-slate-600">${fmtWon(r.debitA)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap text-slate-500">${fmtWon(r.creditA)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap font-semibold text-slate-900">${fmtWon(r.netA)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap font-semibold text-emerald-700">${fmtWon(r.extB)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap ${diffCls}">${fmtWon(r.diff)}</td>
+            <td class="px-4 py-2.5 text-center whitespace-nowrap">${statusBadge}</td>
+          </tr>`;
+      }).join('');
+
+      const tD = summary.reduce((s, r) => s + r.debitA, 0);
+      const tC = summary.reduce((s, r) => s + r.creditA, 0);
+      const tN = tD - tC;
+      const tE = summary.reduce((s, r) => s + r.extB, 0);
+      const tDiff = tN - tE;
+      tfoot.innerHTML = `
+        <tr id="summaryTotalRow" class="cursor-pointer hover:bg-slate-100 transition" title="클릭 시 전체 비목 보기">
+          <td class="px-4 py-2.5">총합계 (${summary.length}개 비목)</td>
+          <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">${fmtWon(tD)}</td>
+          <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">${fmtWon(tC)}</td>
+          <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">${fmtWon(tN)}</td>
+          <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap text-emerald-700">${fmtWon(tE)}</td>
+          <td class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap ${tDiff === 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtWon(tDiff)}</td>
+          <td class="px-4 py-2.5 text-center whitespace-nowrap">${tDiff === 0 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px]">전체 일치</span>' : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px]">차액 있음</span>'}</td>
+        </tr>`;
+    }
+
+    function matchesSearch(item, q) {
+      if (!q) return true;
+      const memo = state.reviews[item.id]?.memo || '';
+      const hay = `${item.date || ''} ${item.catNorm || ''} ${item.catB || ''} ${item.origCat || ''} ${item.voucher || ''} ${item.desc || ''} ${item.descB || ''} ${item.amt || ''} ${fmtNum(item.amt || 0)} ${memo} ${item.status || ''}`.toLowerCase();
+      return q.split(/\s+/).every((tok) => hay.includes(tok));
+    }
+
+    function getFilteredList(tab) {
+      const cat = $('detailCatFilter').value;
+      const type = $('detailTypeFilter').value;
+      const q = $('detailSearchInput').value.trim().toLowerCase();
+
+      if (tab === 'check') {
+        return state.result.checks.filter((x) => {
+          if (cat !== 'ALL' && x.catNorm !== cat && x.catB !== cat) return false;
+          if (type === 'UNCHECKED' && state.reviews[x.id]?.checked) return false;
+          if (type === 'CHECKED' && !state.reviews[x.id]?.checked) return false;
+          if (['ONLY_A', 'ONLY_B', 'DIFF_CAT', 'CREDIT_UNMATCHED'].includes(type) && x.type !== type) return false;
+          return matchesSearch(x, q);
+        });
+      }
+      if (tab === 'matched') {
+        return state.result.matched.filter((x) => (cat === 'ALL' || x.catNorm === cat || x.catB === cat) && matchesSearch(x, q));
+      }
+      return state.result.zeroListB.filter((x) => (cat === 'ALL' || x.catNorm === cat) && matchesSearch(x, q));
+    }
+
+    function sortItems(list) {
+      const { key, dir } = state.sortState;
+      const mul = dir === 'asc' ? 1 : -1;
+      return list.slice().sort((a, b) => {
+        if (key === 'checked') return ((state.reviews[a.id]?.checked ? 1 : 0) - (state.reviews[b.id]?.checked ? 1 : 0)) * mul;
+        if (key === 'amt') return ((a.amt || 0) - (b.amt || 0)) * mul;
+        return String(a[key] || '').localeCompare(String(b[key] || ''), 'ko') * mul;
+      });
+    }
+
+    function renderDetailSection() {
+      const fCheck = getFilteredList('check');
+      const fMatched = getFilteredList('matched');
+      const fZero = getFilteredList('zero');
+
+      $('tabCheck').textContent = `확인 필요 (${fmtNum(fCheck.length)})`;
+      $('tabMatched').textContent = `일치 내역 (${fmtNum(fMatched.length)})`;
+      $('tabZero').textContent = `외부 0원·취소 (${fmtNum(fZero.length)})`;
+
+      const tabCls = (active) => active
+        ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition bg-blue-600 text-white'
+        : 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition border border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+      $('tabCheck').className = tabCls(state.activeTab === 'check');
+      $('tabMatched').className = tabCls(state.activeTab === 'matched');
+      $('tabZero').className = tabCls(state.activeTab === 'zero');
+
+      $('detailTypeFilter').classList.toggle('hidden', state.activeTab !== 'check');
+      updateBulkCheckButtonLabel();
+
+      const pills = [];
+      const cat = $('detailCatFilter').value;
+      const type = $('detailTypeFilter').value;
+      const q = $('detailSearchInput').value.trim();
+      if (cat !== 'ALL') pills.push(`비목: ${cat}`);
+      if (state.activeTab === 'check' && type !== 'ALL') pills.push(`구분: ${$('detailTypeFilter').selectedOptions[0]?.textContent || type}`);
+      if (q) pills.push(`검색: "${q}"`);
+      if (pills.length) {
+        $('activeFilterText').textContent = pills.join(' · ');
+        $('activeFilterPill').classList.remove('hidden');
+      } else {
+        $('activeFilterPill').classList.add('hidden');
+      }
+
+      const arrow = (k) => state.sortState.key === k ? (state.sortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
+      const thead = $('detailThead');
+      const tbody = $('detailTbody');
+
+      if (state.activeTab === 'check') {
+        thead.innerHTML = `<tr>
+          <th data-sort="checked" class="sortable px-3 py-2.5 font-semibold text-center whitespace-nowrap">확인${arrow('checked')}</th>
+          <th data-sort="label" class="sortable px-3 py-2.5 font-semibold whitespace-nowrap">구분${arrow('label')}</th>
+          <th data-sort="date" class="sortable px-3 py-2.5 font-semibold whitespace-nowrap">일자${arrow('date')}</th>
+          <th data-sort="catNorm" class="sortable px-3 py-2.5 font-semibold">비목${arrow('catNorm')}</th>
+          <th class="px-3 py-2.5 font-semibold">적요 / 상세 내역</th>
+          <th data-sort="amt" class="sortable px-3 py-2.5 font-semibold text-right whitespace-nowrap">금액${arrow('amt')}</th>
+          <th class="px-3 py-2.5 font-semibold whitespace-nowrap">작업 / 메모</th>
+        </tr>`;
+        const rows = sortItems(fCheck);
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">표시할 확인 필요 내역이 없습니다.</td></tr>';
+          return;
+        }
+        const badgeStyles = {
+          ONLY_A: 'bg-blue-50 text-blue-700 border-blue-200',
+          ONLY_B: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          DIFF_CAT: 'bg-amber-50 text-amber-800 border-amber-200',
+          CREDIT_UNMATCHED: 'bg-purple-50 text-purple-700 border-purple-200',
+        };
+        tbody.innerHTML = rows.map((x) => {
+          const rev = state.reviews[x.id] || { checked: false, memo: '' };
+          const voucherHtml = x.voucher ? `<span class="voucher-badge ml-1" data-copy-voucher="${escHtml(x.voucher)}" title="클릭 시 복사">${escHtml(x.voucher)} ⧉</span>` : '';
+          const partialBadge = x.isPartialCancel ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">부분취소</span>' : '';
+          const subDesc = x.type === 'DIFF_CAT'
+            ? `<div class="text-[11px] text-amber-700 mt-0.5">외부 추정: [${escHtml(x.catB)}] ${escHtml(x.descB)} (${escHtml(x.dateB || x.regDateB || '-')})</div>` : '';
+          let actions = '';
+          if (x.type === 'ONLY_A' || x.type === 'ONLY_B') {
+            actions = `<button type="button" data-open-manual="${escHtml(x.id)}" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold">수동 매칭</button>`;
+          } else if (x.type === 'DIFF_CAT') {
+            actions = `
+              <button type="button" data-approve-cross="${escHtml(x.id)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">일치 승인</button>
+              <button type="button" data-open-manual="${escHtml(x.id)}" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">다른 건 매칭</button>`;
+          } else if (x.type === 'CREDIT_UNMATCHED') {
+            const cnt = state.result.sameAmtCountMap.get(x.amt) || 0;
+            actions = `
+              <button type="button" data-lookup="sameAmt:${escHtml(x.id)}" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold">동일금액 ${cnt}건</button>
+              <button type="button" data-lookup="extLookup:${escHtml(x.id)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">외부내역 조회</button>`;
+          }
+          return `
+            <tr data-row-id="${escHtml(x.id)}" class="${rev.checked ? 'bg-slate-50/70 text-slate-400' : 'hover:bg-slate-50/60'}">
+              <td class="px-3 py-2 text-center"><input type="checkbox" data-review-check="${escHtml(x.id)}" ${rev.checked ? 'checked' : ''} class="rounded border-slate-300 text-blue-600 cursor-pointer" /></td>
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold ${badgeStyles[x.type] || ''}">${escHtml(x.label)}</span>${partialBadge}</td>
+              <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(x.date || '-')}</td>
+              <td class="px-3 py-2"><div class="font-semibold text-slate-800">${escHtml(x.catNorm)}</div>${x.origCat && x.origCat !== x.catNorm ? `<div class="text-[10px] text-slate-400">${escHtml(x.origCat)}</div>` : ''}</td>
+              <td class="px-3 py-2"><div class="text-slate-800 break-words">${escHtml(x.desc || '(적요 없음)')}${voucherHtml}</div>${subDesc}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold ${x.type === 'CREDIT_UNMATCHED' ? 'text-purple-700' : 'text-slate-900'}">${fmtWon(x.amt)}</td>
+              <td class="px-3 py-2 min-w-[200px]">
+                <div class="flex flex-wrap gap-1 mb-1">${actions}</div>
+                <input type="text" data-review-memo="${escHtml(x.id)}" value="${escHtml(rev.memo)}" placeholder="검토 메모 (Enter 다음 행)" class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </td>
+            </tr>`;
+        }).join('');
+      } else if (state.activeTab === 'matched') {
+        thead.innerHTML = `<tr>
+          <th data-sort="matchType" class="sortable px-3 py-2.5 font-semibold whitespace-nowrap">매칭 유형${arrow('matchType')}</th>
+          <th data-sort="date" class="sortable px-3 py-2.5 font-semibold whitespace-nowrap">내부 일자${arrow('date')}</th>
+          <th data-sort="dateB" class="sortable px-3 py-2.5 font-semibold whitespace-nowrap">외부 일자${arrow('dateB')}</th>
+          <th data-sort="catNorm" class="sortable px-3 py-2.5 font-semibold">비목${arrow('catNorm')}</th>
+          <th class="px-3 py-2.5 font-semibold">내부 / 외부 적요</th>
+          <th data-sort="amt" class="sortable px-3 py-2.5 font-semibold text-right whitespace-nowrap">금액${arrow('amt')}</th>
+          <th class="px-3 py-2.5 font-semibold text-center whitespace-nowrap">해제</th>
+        </tr>`;
+        const rows = sortItems(fMatched);
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">표시할 일치 내역이 없습니다.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((x) => {
+          const voucherHtml = x.voucher ? `<span class="voucher-badge ml-1" data-copy-voucher="${escHtml(x.voucher)}">${escHtml(x.voucher)} ⧉</span>` : '';
+          const gapWarn = x.gapDays >= 30 && x.gapDays < 9000 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${x.gapDays}일 차이</span>` : '';
+          const partialBadge = x.isPartialCancel ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">부분취소</span>' : '';
+          return `
+            <tr class="hover:bg-slate-50/60">
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">${escHtml(x.matchType)}</span>${gapWarn}${partialBadge}</td>
+              <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(x.date || '-')}</td>
+              <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(x.dateB || x.regDateB || '-')}</td>
+              <td class="px-3 py-2"><div class="font-semibold text-slate-800">${escHtml(x.catNorm)}</div>${x.catB && x.catB !== x.catNorm ? `<div class="text-[10px] text-amber-700">외부: ${escHtml(x.catB)}</div>` : ''}</td>
+              <td class="px-3 py-2"><div class="text-slate-800">${escHtml(x.desc || '-')}${voucherHtml}</div><div class="text-[11px] text-slate-500 mt-0.5">외부: ${escHtml(x.descB || '-')}</div></td>
+              <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold text-slate-900">${fmtWon(x.amt)}</td>
+              <td class="px-3 py-2 text-center whitespace-nowrap"><button type="button" data-undo-match="${escHtml(x.id)}" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold">해제</button></td>
+            </tr>`;
+        }).join('');
+      } else {
+        thead.innerHTML = `<tr>
+          <th data-sort="date" class="sortable px-3 py-2.5 font-semibold whitespace-nowrap">일자${arrow('date')}</th>
+          <th data-sort="catNorm" class="sortable px-3 py-2.5 font-semibold">외부 비목${arrow('catNorm')}</th>
+          <th class="px-3 py-2.5 font-semibold">적요 / 사용내역</th>
+          <th data-sort="amt" class="sortable px-3 py-2.5 font-semibold text-right whitespace-nowrap">금액${arrow('amt')}</th>
+          <th class="px-3 py-2.5 font-semibold text-center whitespace-nowrap">상태</th>
+        </tr>`;
+        const rows = sortItems(fZero);
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">외부 0원·취소 내역이 없습니다.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((x) => `
+          <tr class="hover:bg-slate-50/60">
+            <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(x.date || x.regDate || '-')}</td>
+            <td class="px-3 py-2 font-semibold text-slate-700">${escHtml(x.catNorm)}</td>
+            <td class="px-3 py-2 text-slate-700">${escHtml(x.desc || '-')}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums font-semibold text-slate-500">${fmtWon(x.amt)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">${escHtml(x.status || '0원/취소')}</span></td>
+          </tr>`).join('');
+      }
+    }
+
+    /* ==================== 수동 매칭 / 통합 조회 모달 ==================== */
+    function openManualMatchModal(checkId) {
+      const item = state.result.checks.find((x) => x.id === checkId);
+      if (!item) return;
+      const isSourceA = item.type === 'ONLY_A' || item.type === 'DIFF_CAT';
+      state.manualMatchCtx = { item, isSourceA };
+      $('manualMatchSource').innerHTML = `
+        <div class="font-bold text-blue-900 mb-1">${isSourceA ? '내부 지출(A)' : '외부 집행(B)'} 기준 항목</div>
+        <div class="text-slate-700">${escHtml(item.date || '-')} · <strong>${escHtml(item.catNorm)}</strong> · ${escHtml(item.desc || '-')} · <strong class="text-blue-700">${fmtWon(item.amt)}</strong></div>`;
+      $('manualMatchSearch').value = '';
+      $('manualMatchSameAmtOnly').checked = false;
+      renderManualMatchTable();
+      openModal('manualMatchModal');
+    }
+
+    function renderManualMatchTable() {
+      const ctx = state.manualMatchCtx;
+      if (!ctx) return;
+      const q = $('manualMatchSearch').value.trim().toLowerCase();
+      const sameOnly = $('manualMatchSameAmtOnly').checked;
+      const pool = ctx.isSourceA
+        ? state.result.listB.filter((b) => !b.matched)
+        : state.result.debitsA.filter((a) => !a.matched);
+
+      const filtered = pool.filter((x) => {
+        if (sameOnly && x.amt !== ctx.item.amt) return false;
+        if (!q) return true;
+        return `${x.date || ''} ${x.catNorm || ''} ${x.desc || ''} ${x.voucher || ''} ${x.amt}`.toLowerCase().includes(q);
+      }).sort((a, b) => (a.amt === ctx.item.amt ? -1 : 1) - (b.amt === ctx.item.amt ? -1 : 1) || Math.abs(a.amt - ctx.item.amt) - Math.abs(b.amt - ctx.item.amt));
+
+      $('manualMatchTbody').innerHTML = filtered.length ? filtered.slice(0, 120).map((x) => `
+        <tr class="hover:bg-blue-50/40">
+          <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(x.date || x.regDate || '-')}</td>
+          <td class="px-3 py-2 font-semibold text-slate-700">${escHtml(x.catNorm)}</td>
+          <td class="px-3 py-2 text-slate-700">${escHtml(x.desc || '-')}${x.voucher ? `<span class="voucher-badge ml-1" data-copy-voucher="${escHtml(x.voucher)}">${escHtml(x.voucher)} ⧉</span>` : ''}</td>
+          <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold ${x.amt === ctx.item.amt ? 'text-emerald-700' : 'text-slate-900'}">${fmtWon(x.amt)}</td>
+          <td class="px-3 py-2 text-center whitespace-nowrap"><button type="button" data-pick-manual="${escHtml(x.key)}" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">선택</button></td>
+        </tr>`).join('') : '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">매칭 가능한 상대방 미매칭 내역이 없습니다.</td></tr>';
+    }
+
+    function openLookupModal(mode, checkId) {
+      const item = state.result.checks.find((x) => x.id === checkId);
+      if (!item) return;
+      state.lookupCtx = { mode, item };
+      const isSame = mode === 'sameAmt';
+      $('lookupModalTitle').textContent = isSame ? '내부 동일금액 지출(차변) 조회' : '외부 전체 내역 조회 (0원·취소 포함)';
+      $('lookupHeader').className = `rounded-xl p-3 text-xs border ${isSame ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`;
+      $('lookupHeader').innerHTML = `<strong>${isSame ? '기준 수입(대변)' : '기준 내부 항목'}:</strong> ${escHtml(item.date || '-')} · ${escHtml(item.catNorm)} · ${escHtml(item.desc || '-')} · <strong class="${isSame ? 'text-purple-700' : 'text-slate-900'}">${fmtWon(item.amt)}</strong>`;
+      $('lookupThead').innerHTML = `<tr>
+        <th class="px-3 py-2 font-semibold whitespace-nowrap">일자</th>
+        <th class="px-3 py-2 font-semibold">비목</th>
+        <th class="px-3 py-2 font-semibold">${isSame ? '적요 / 발의번호' : '적요'}</th>
+        <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">${isSame ? '차변 금액' : '금액'}</th>
+        <th class="px-3 py-2 font-semibold text-center whitespace-nowrap">${isSame ? '상태' : '구분'}</th>
+      </tr>`;
+      $('lookupStart').value = addDaysStr(item.date, -30);
+      $('lookupEnd').value = addDaysStr(item.date, 30);
+      $('lookupSearch').value = '';
+      renderLookupTable();
+      openModal('lookupModal');
+    }
+
+    function renderLookupTable() {
+      const ctx = state.lookupCtx;
+      if (!ctx) return;
+      const s = $('lookupStart').value, e = $('lookupEnd').value, q = $('lookupSearch').value.trim().toLowerCase();
+
+      if (ctx.mode === 'sameAmt') {
+        const rows = state.result.debitsA.filter((d) => {
+          if (d.amt !== ctx.item.amt) return false;
+          if (s && d.date && d.date < s) return false;
+          if (e && d.date && d.date > e) return false;
+          return !q || `${d.date} ${d.catNorm} ${d.desc} ${d.voucher}`.toLowerCase().includes(q);
+        });
+        $('lookupTbody').innerHTML = rows.length ? rows.map((d) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(d.date || '-')}</td>
+            <td class="px-3 py-2 font-semibold">${escHtml(d.catNorm)}</td>
+            <td class="px-3 py-2">${escHtml(d.desc || '-')}${d.voucher ? `<span class="voucher-badge ml-1" data-copy-voucher="${escHtml(d.voucher)}">${escHtml(d.voucher)} ⧉</span>` : ''}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold">${fmtWon(d.amt)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">${d.matched ? '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">매칭됨</span>' : '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold">미매칭</span>'}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">해당 기간에 동일 금액의 내부 차변 내역이 없습니다.</td></tr>';
+      } else {
+        const rows = [
+          ...state.result.listB.map((x) => ({ ...x, kind: x.matched ? '유효(매칭됨)' : '유효(미매칭)' })),
+          ...state.result.zeroListB.map((x) => ({ ...x, kind: x.status || '0원/취소' })),
+          ...state.result.extReturnsB.map((x) => ({ ...x, amt: x.origAmt, kind: '음수 반납' })),
+        ].filter((x) => {
+          const d = x.date || x.regDate || '';
+          if (s && d && d < s) return false;
+          if (e && d && d > e) return false;
+          return !q || `${d} ${x.catNorm} ${x.desc} ${x.amt} ${x.kind}`.toLowerCase().includes(q);
+        }).sort((a, b) => String(a.date || a.regDate || '').localeCompare(String(b.date || b.regDate || '')));
+
+        $('lookupTbody').innerHTML = rows.length ? rows.slice(0, 150).map((x) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 whitespace-nowrap tabular-nums">${escHtml(x.date || x.regDate || '-')}</td>
+            <td class="px-3 py-2 font-semibold">${escHtml(x.catNorm)}</td>
+            <td class="px-3 py-2">${escHtml(x.desc || '-')}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums font-bold">${fmtWon(x.amt)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">${escHtml(x.kind)}</span></td>
+          </tr>`).join('') : '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">조건에 맞는 외부 내역이 없습니다.</td></tr>';
+      }
+    }
+
+    /* ==================== 엑셀 / 스냅샷 / 프리셋 / HTML 저장 ==================== */
+    function downloadExcel() {
+      if (!state.result) return;
+      if (typeof XLSX === 'undefined') { showToast('엑셀 라이브러리를 불러오지 못했습니다.', 'error'); return; }
+      const wb = XLSX.utils.book_new();
+      const applyFmt = (ws, numCols) => {
+        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+        ws['!autofilter'] = { ref: ws['!ref'] };
+        for (let r = 1; r <= range.e.r; r++) {
+          numCols.forEach((c) => {
+            const cell = ws[XLSX.utils.encode_cell({ r, c })];
+            if (cell && typeof cell.v === 'number') cell.z = '#,##0';
+          });
+        }
+      };
+
+      const sumRows = state.result.summary.map((r) => [r.cat, r.debitA, r.creditA, r.netA, r.extB, r.diff, r.diff === 0 ? '일치' : '차액 발생']);
+      const tD = state.result.summary.reduce((s, r) => s + r.debitA, 0);
+      const tC = state.result.summary.reduce((s, r) => s + r.creditA, 0);
+      const tE = state.result.summary.reduce((s, r) => s + r.extB, 0);
+      sumRows.push(['총합계', tD, tC, tD - tC, tE, (tD - tC) - tE, (tD - tC) - tE === 0 ? '전체 일치' : '차액 있음']);
+      const wsSum = XLSX.utils.aoa_to_sheet([['통합 비목', '내부 차변', '내부 대변', '내부 순집행', '외부 집행', '차액(내부-외부)', '상태'], ...sumRows]);
+      applyFmt(wsSum, [1, 2, 3, 4, 5]);
+      XLSX.utils.book_append_sheet(wb, wsSum, '비목별 요약');
+
+      const chkRows = state.result.checks.map((x) => [
+        state.reviews[x.id]?.checked ? '완료' : '미확인', x.label, x.date || '', x.catNorm, x.origCat || '', x.voucher || '',
+        x.desc || '', x.type === 'DIFF_CAT' ? `[${x.catB}] ${x.descB}` : '', x.amt, state.reviews[x.id]?.memo || '',
+      ]);
+      const wsChk = XLSX.utils.aoa_to_sheet([['확인', '구분', '일자', '통합 비목', '내부 세목', '발의번호', '적요', '외부 참고', '금액', '검토 메모'], ...chkRows]);
+      applyFmt(wsChk, [8]);
+      XLSX.utils.book_append_sheet(wb, wsChk, '확인 필요');
+
+      const matRows = state.result.matched.map((x) => [
+        x.matchType, x.date || '', x.dateB || x.regDateB || '', x.gapDays < 9000 ? x.gapDays : '', x.catNorm, x.catB || x.catNorm,
+        x.voucher || '', x.desc || '', x.descB || '', x.amt,
+      ]);
+      const wsMat = XLSX.utils.aoa_to_sheet([['매칭 유형', '내부 일자', '외부 일자', '일자 차이(일)', '내부 비목', '외부 비목', '발의번호', '내부 적요', '외부 적요', '금액'], ...matRows]);
+      applyFmt(wsMat, [3, 9]);
+      XLSX.utils.book_append_sheet(wb, wsMat, '일치 내역');
+
+      const zeroRows = state.result.zeroListB.map((x) => [x.date || x.regDate || '', x.catNorm, x.desc || '', x.amt, x.status || '0원/취소']);
+      const wsZero = XLSX.utils.aoa_to_sheet([['일자', '외부 비목', '적요', '금액', '상태'], ...zeroRows]);
+      applyFmt(wsZero, [3]);
+      XLSX.utils.book_append_sheet(wb, wsZero, '외부 0원·취소');
+
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `연구비_집행내역_점검결과_${today}.xlsx`);
+      showToast('엑셀 보고서가 저장되었습니다.', 'success');
+    }
+
+    function downloadJsonFile(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportPresetJson() {
+      const payload = {
+        type: 'rc_preset_backup',
+        exportedAt: new Date().toISOString().slice(0, 10),
+        activePreset: state.activePreset,
+        presets: state.presets,
+      };
+      downloadJsonFile(payload, `연구비점검_프리셋_${payload.exportedAt}.json`);
+      showToast('프리셋 JSON 백업 파일이 저장되었습니다.', 'success');
+    }
+
+    function importPresetFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const txt = String(reader.result || '');
+          let obj = null;
+          if (/\.html?$/i.test(file.name)) {
+            const m = txt.match(/<script[^>]*id=["']embeddedConfigData["'][^>]*>([\s\S]*?)<\/script>/i);
+            if (!m) throw new Error('HTML 파일에서 내장 프리셋 데이터를 찾을 수 없습니다.');
+            obj = JSON.parse(m[1].trim() || '{}');
+          } else {
+            obj = JSON.parse(txt);
+          }
+          if (obj.type === 'rc_task_snapshot') {
+            showToast('이 파일은 과제 검토 스냅샷입니다. [검토 불러오기] 버튼을 이용해 주세요.', 'warn');
+            return;
+          }
+          const srcPresets = obj.presets || (obj['이지바로'] || obj['RCMS'] ? obj : null);
+          if (!srcPresets || typeof srcPresets !== 'object') throw new Error('올바른 프리셋 형식이 아닙니다.');
+          Object.entries(srcPresets).forEach(([k, v]) => { state.presets[k] = sanitizePreset(k, v); });
+          if (obj.activePreset && state.presets[obj.activePreset]) state.activePreset = obj.activePreset;
+          savePresetsToStorage();
+          renderPresetSelects();
+          state.activeCatMap = {};
+          autoBindCols('A'); autoBindCols('B');
+          renderColSelects('A'); renderColSelects('B');
+          extractCategoriesAndBuildMapping(false, false);
+          if (state.result) markDirty();
+          showToast('프리셋을 성공적으로 불러왔습니다.', 'success');
+        } catch (err) {
+          showToast(`불러오기 실패: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function saveStandaloneHtml() {
+      const clone = document.documentElement.cloneNode(true);
+      const q = (id) => clone.querySelector('#' + id);
+
+      // 미리보기 런타임·브라우저 확장 프로그램이 주입한 외부 스크립트·동적 스타일 완전 제거 (시크릿 노출 방지)
+      clone.querySelectorAll('script').forEach((sc) => {
+        const id = sc.getAttribute('id') || '';
+        const src = sc.getAttribute('src') || '';
+        const isAllowedId = id === 'embeddedConfigData' || id === 'appMainScript';
+        const isAllowedSrc = src === 'https://cdn.tailwindcss.com' || src.startsWith('https://cdn.sheetjs.com/');
+        if (!isAllowedId && !isAllowedSrc) sc.remove();
+      });
+      clone.querySelectorAll('style').forEach((st) => {
+        if (st.getAttribute('id') !== 'appBaseStyle') st.remove();
+      });
+      clone.querySelectorAll('link[rel="stylesheet"], iframe, [data-extension], [id^="grammarly"], [id^="ext-"]').forEach((el) => el.remove());
+
+      if (q('embeddedConfigData')) {
+        q('embeddedConfigData').textContent = JSON.stringify({ activePreset: state.activePreset, presets: state.presets });
+      }
+      ['resultsSection', 'dirtyConfigBanner', 'restoredWorkBanner', 'updateBanner', 'settingsPanel', 'uploadCompactBar', 'uploadCollapseHeader', 'activeDateFilterPill', 'fileListA', 'fileListB'].forEach((id) => q(id)?.classList.add('hidden'));
+      q('uploadExpandedWrap')?.classList.remove('hidden');
+      ['fileListA', 'fileListB', 'summaryTbody', 'summaryTfoot', 'detailThead', 'detailTbody'].forEach((id) => { if (q(id)) q(id).innerHTML = ''; });
+      if (q('fileCountA')) q('fileCountA').textContent = '파일 미등록';
+      if (q('fileCountB')) q('fileCountB').textContent = '파일 미등록';
+      if (q('headerDetectInfo')) q('headerDetectInfo').textContent = '';
+      if (q('btnRunCompare')) q('btnRunCompare').setAttribute('disabled', 'disabled');
+      if (q('toastContainer')) q('toastContainer').innerHTML = '';
+      clone.querySelectorAll('[id$="Modal"]').forEach((m) => m.classList.add('hidden'));
+
+      const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `연구비_집행내역_점검_v${APP_VERSION}.html`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`HTML 파일(v${APP_VERSION})이 깨끗하게 저장되었습니다.`, 'success');
+    }
+
+    /* ==================== 업데이트 확인 ==================== */
+    function compareVersions(a, b) {
+      const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+      const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+      }
+      return 0;
+    }
+
+    async function checkUpdate(manual = false) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch(`${VERSION_JSON_URL}?t=${Date.now()}`, { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const latest = String(data.version || '').replace(/^v/i, '');
+        if (!latest) throw new Error('버전 정보 없음');
+
+        if (compareVersions(latest, APP_VERSION) > 0) {
+          state.lastUpdateInfo = data;
+          const skipped = localStorage.getItem(STORAGE_KEYS.SKIP_VERSION);
+          $('updateDot').classList.remove('hidden');
+          $('updateBannerText').textContent = `새 버전 v${latest}이 등록되었습니다. (${data.releaseDate || ''})`;
+          $('updateNewVer').textContent = `v${latest}`;
+          $('updateRelDate').textContent = data.releaseDate ? `(${data.releaseDate})` : '';
+          $('updateNotesList').innerHTML = (data.notes || ['기능 개선 및 안정화']).map((n) => `<li>${escHtml(n)}</li>`).join('');
+          const isWeb = location.protocol.startsWith('http');
+          $('btnBannerOpenLatest').textContent = isWeb ? '지금 새로고침 적용' : '최신 버전 바로 열기 ↗';
+          $('btnUpdateOpenLatest').textContent = isWeb ? '지금 새로고침 적용' : '최신 버전 바로 열기 ↗';
+          $('updateBackupBox').classList.toggle('hidden', isWeb);
+          if (manual || skipped !== latest) $('updateBanner').classList.remove('hidden');
+          if (manual) openModal('updateModal');
+        } else if (manual) {
+          showToast(`현재 최신 버전(v${APP_VERSION})을 사용 중입니다.`, 'success');
+        }
+      } catch {
+        if (manual) showToast('업데이트 서버에 연결할 수 없습니다.', 'warn');
+      }
+    }
+
+    /* ==================== 이벤트 바인딩 ==================== */
+    function toggleSettingsPanel(forceOpen) {
+      const panel = $('settingsPanel');
+      const willOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willOpen);
+      $('btnToggleSettingsBar').textContent = willOpen ? '⚙ 세부 설정 접기' : '⚙ 세부 설정 펼치기';
+    }
+
+    function bindEvents() {
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => { if (!e.target.closest('#dropZoneA, #dropZoneB')) e.preventDefault(); });
+
+      [['A', 'dropZoneA', 'fileInputA'], ['B', 'dropZoneB', 'fileInputB']].forEach(([side, zId, iId]) => {
+        const zone = $(zId), inp = $(iId);
+        zone.addEventListener('click', () => inp.click());
+        inp.addEventListener('change', (e) => { handleFilesUpload(e.target.files, side); e.target.value = ''; });
+        zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drop-active'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('drop-active'));
+        zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drop-active'); handleFilesUpload(e.dataTransfer.files, side); });
+      });
+
+      $('btnExpandUpload').addEventListener('click', () => setUploadCompact(false));
+      $('btnCollapseUpload').addEventListener('click', () => setUploadCompact(true));
+
+      document.addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-remove-file]');
+        if (rm) {
+          const [side, idx] = rm.dataset.removeFile.split(':');
+          (side === 'A' ? state.filesA : state.filesB).splice(Number(idx), 1);
+          rebuildSideAfterFileChange(side, false);
+          return;
+        }
+        const closeBtn = e.target.closest('[data-close-modal]');
+        if (closeBtn) { closeModal(closeBtn.dataset.closeModal); return; }
+        const vBadge = e.target.closest('[data-copy-voucher]');
+        if (vBadge) { copyText(vBadge.dataset.copyVoucher, '발의번호 복사됨'); return; }
+      });
+
+      document.querySelectorAll('[id$="Modal"]').forEach((m) => {
+        m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') document.querySelectorAll('[id$="Modal"]:not(.hidden)').forEach((m) => closeModal(m.id));
+      });
+
+      $('btnToggleSettingsBar').addEventListener('click', () => toggleSettingsPanel());
+      $('btnSaveHtml').addEventListener('click', saveStandaloneHtml);
+      $('btnCheckUpdate').addEventListener('click', () => checkUpdate(true));
+      $('btnOpenManual').addEventListener('click', () => openModal('manualModal'));
+      $('btnRunCompare').addEventListener('click', () => runComparison(false));
+      $('btnRerunFromBanner').addEventListener('click', () => runComparison(true));
+
+      $('btnClearRestoredWork').addEventListener('click', () => {
+        state.reviews = {}; state.manualMatches = []; state.approvedCrossCats = []; state.unmatchedOverrides = [];
+        saveReviewsToStorage(); saveWorkStateToStorage();
+        $('restoredWorkBanner').classList.add('hidden');
+        if (state.filesA.length && state.filesB.length) runComparison(true);
+        showToast('임시 저장된 이전 작업 기록을 모두 비웠습니다.', 'info');
+      });
+      $('btnDismissRestoredBanner').addEventListener('click', () => $('restoredWorkBanner').classList.add('hidden'));
+
+      $('btnResetAll').addEventListener('click', () => {
+        showConfirmModal('전체 초기화', '업로드된 파일, 대조 결과, 임시 저장된 수동 매칭 기록을 모두 초기화할까요?\n(저장된 프리셋은 유지됩니다.)', [
+          { label: '취소' },
+          {
+            label: '초기화 실행',
+            className: 'px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold',
+            onClick: () => {
+              state.filesA = []; state.filesB = []; state.headersA = []; state.headersB = [];
+              state.catsA = []; state.catsB = []; state.activeCatMap = {}; state.result = null;
+              state.manualMatches = []; state.approvedCrossCats = []; state.unmatchedOverrides = [];
+              saveWorkStateToStorage();
+              $('filterStartDate').value = ''; $('filterEndDate').value = '';
+              updateDateFilterPill();
+              $('resultsSection').classList.add('hidden');
+              $('dirtyConfigBanner').classList.add('hidden');
+              $('restoredWorkBanner').classList.add('hidden');
+              setUploadCompact(false);
+              rebuildSideAfterFileChange('A', false); rebuildSideAfterFileChange('B', false);
+              showToast('화면과 작업 상태가 초기화되었습니다.', 'info');
+            },
+          },
+        ]);
+      });
+
+      const onPresetChange = (name) => {
+        state.activePreset = name;
+        savePresetsToStorage();
+        renderPresetSelects();
+        state.activeCatMap = {};
+        autoBindCols('A'); autoBindCols('B');
+        renderColSelects('A'); renderColSelects('B');
+        extractCategoriesAndBuildMapping(false, false);
+        if (state.result) markDirty();
+      };
+      $('quickPresetSelect').addEventListener('change', (e) => onPresetChange(e.target.value));
+
+      $('btnAddPreset').addEventListener('click', () => {
+        $('newPresetNameInput').value = '';
+        openModal('addPresetModal');
+        setTimeout(() => $('newPresetNameInput').focus(), 50);
+      });
+      const confirmAddPreset = () => {
+        const name = $('newPresetNameInput').value.trim();
+        if (!name) { showToast('프리셋 이름을 입력해 주세요.', 'warn'); return; }
+        if (state.presets[name]) { showToast('이미 존재하는 프리셋 이름입니다.', 'warn'); return; }
+        state.presets[name] = deepClone(state.presets[state.activePreset]);
+        state.presets[name].builtin = false;
+        state.presets[name].savedAt = new Date().toISOString().slice(0, 10);
+        state.activePreset = name;
+        savePresetsToStorage();
+        renderPresetSelects();
+        closeModal('addPresetModal');
+        showToast(`[${name}] 프리셋이 추가되었습니다.`, 'success');
+      };
+      $('btnConfirmAddPreset').addEventListener('click', confirmAddPreset);
+      $('newPresetNameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); confirmAddPreset(); }
+      });
+
+      $('btnDeletePreset').addEventListener('click', () => {
+        if (BUILTIN_PRESET_NAMES.includes(state.activePreset)) return;
+        const delName = state.activePreset;
+        showConfirmModal('프리셋 삭제', `[${delName}] 프리셋을 삭제할까요?`, [
+          { label: '취소' },
+          {
+            label: '삭제', className: 'px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold',
+            onClick: () => { delete state.presets[delName]; state.activePreset = '이지바로'; savePresetsToStorage(); onPresetChange('이지바로'); showToast(`[${delName}] 삭제 완료`, 'info'); },
+          },
+        ]);
+      });
+
+      $('btnSavePreset').addEventListener('click', () => {
+        const p = state.presets[state.activePreset];
+        if (!p) return;
+        const nameOf = (headers, idx) => headers.find((h) => h.colIdx === idx)?.name || '';
+        Object.keys(state.colA).forEach((k) => { const n = nameOf(state.headersA, state.colA[k]); if (n) p.colNamesA[k] = n; });
+        Object.keys(state.colB).forEach((k) => { const n = nameOf(state.headersB, state.colB[k]); if (n) p.colNamesB[k] = n; });
+        const cleanMap = { ...(p.catMap || {}) };
+        Object.entries(state.activeCatMap).forEach(([k, v]) => { if (v) cleanMap[k] = v; });
+        p.catMap = cleanMap;
+        p.excludedCatsA = state.catsA.filter((c) => !state.selectedCatsA.has(c));
+        p.excludedCatsB = Array.from(state.excludedCatsB);
+        p.options = {
+          excludeTotals: $('optExcludeTotals').checked,
+          prefixLen: Number($('optPrefixLen').value) || 10,
+          refundDays: Number($('optRefundDays').value) || 30,
+          enableSubset: $('optEnableSubset').checked,
+          looseMatch: $('optLooseMatch').checked,
+        };
+        p.savedAt = new Date().toISOString().slice(0, 10);
+        savePresetsToStorage();
+        updatePresetStatusBadge();
+        showToast(`[${state.activePreset}] 프리셋이 저장되었습니다.`, 'success');
+      });
+
+      $('btnExportPresetJson').addEventListener('click', exportPresetJson);
+      $('btnImportPresetJson').addEventListener('click', () => $('presetJsonInput').click());
+      $('presetJsonInput').addEventListener('change', (e) => { if (e.target.files[0]) importPresetFile(e.target.files[0]); e.target.value = ''; });
+
+      $('btnResetPresets').addEventListener('click', () => {
+        showConfirmModal('프리셋 초기화', '이지바로·RCMS 기본 프리셋을 표준 내장값으로 되돌릴까요?', [
+          { label: '취소' },
+          {
+            label: '초기화', className: 'px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold',
+            onClick: () => {
+              BUILTIN_PRESET_NAMES.forEach((n) => { state.presets[n] = deepClone(DEFAULT_PRESETS[n]); });
+              savePresetsToStorage();
+              onPresetChange(state.activePreset);
+              showToast('기본 프리셋이 표준 내장값으로 초기화되었습니다.', 'success');
+            },
+          },
+        ]);
+      });
+
+      $('btnClearReviews').addEventListener('click', () => {
+        showConfirmModal('확인 기록 비우기', '어떤 기록을 비울까요?', [
+          { label: '취소' },
+          {
+            label: '체크만 초기화', className: 'px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-bold',
+            onClick: () => { Object.values(state.reviews).forEach((r) => { r.checked = false; }); saveReviewsToStorage(); renderResultUI(); showToast('확인 체크만 초기화되었습니다.', 'info'); },
+          },
+          {
+            label: '체크+메모 전체 비우기', className: 'px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold',
+            onClick: () => { state.reviews = {}; saveReviewsToStorage(); renderResultUI(); showToast('확인 체크와 메모를 모두 비웠습니다.', 'info'); },
+          },
+        ]);
+      });
+
+      Object.keys(state.colA).forEach((k) => {
+        $('colA_' + k).addEventListener('change', (e) => {
+          state.colA[k] = Number(e.target.value);
+          if (k === 'cat' || k === 'desc') extractCategoriesAndBuildMapping(true, true);
+          updatePresetStatusBadge(); markDirty();
+        });
+      });
+      Object.keys(state.colB).forEach((k) => {
+        $('colB_' + k).addEventListener('change', (e) => {
+          state.colB[k] = Number(e.target.value);
+          if (k === 'cat' || k === 'parentCat' || k === 'desc') extractCategoriesAndBuildMapping(true, true);
+          updatePresetStatusBadge(); markDirty();
+        });
+      });
+
+      ['optExcludeTotals', 'optPrefixLen', 'optRefundDays', 'optEnableSubset', 'optLooseMatch', 'filterStartDate', 'filterEndDate'].forEach((id) => {
+        $(id).addEventListener('change', () => {
+          if (id === 'optExcludeTotals') extractCategoriesAndBuildMapping(true, true);
+          if (id === 'filterStartDate' || id === 'filterEndDate') updateDateFilterPill();
+          markDirty();
+        });
+      });
+      const clearDateFilter = () => { $('filterStartDate').value = ''; $('filterEndDate').value = ''; updateDateFilterPill(); markDirty(); };
+      $('btnClearDateFilter').addEventListener('click', clearDateFilter);
+      $('btnClearDateFilterQuick').addEventListener('click', clearDateFilter);
+
+      $('btnSelectAllCatsA').addEventListener('click', () => {
+        state.selectedCatsA = new Set(state.catsA);
+        renderCategoryMappingUI(); updatePresetStatusBadge(); markDirty();
+      });
+      $('btnAutoMapCats').addEventListener('click', () => {
+        state.activeCatMap = {};
+        extractCategoriesAndBuildMapping(false, true);
+        markDirty();
+        showToast('비목 자동 매칭을 다시 적용했습니다.', 'info');
+      });
+      $('catMappingBody').addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-cat-a-check]');
+        if (chk) {
+          const ca = chk.dataset.catACheck;
+          if (chk.checked) state.selectedCatsA.add(ca); else state.selectedCatsA.delete(ca);
+          renderCategoryMappingUI(); updatePresetStatusBadge(); markDirty();
+          return;
+        }
+        const sel = e.target.closest('[data-cat-a-map]');
+        if (sel) {
+          state.activeCatMap[sel.dataset.catAMap] = sel.value;
+          renderCategoryMappingUI(); updatePresetStatusBadge(); markDirty();
+        }
+      });
+      $('extCatExcludeList').addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-cat-b-inc]');
+        if (!chk) return;
+        const cb = chk.dataset.catBInc;
+        if (chk.checked) state.excludedCatsB.delete(cb); else state.excludedCatsB.add(cb);
+        renderCategoryMappingUI(); markDirty();
+      });
+
+      $('btnSwitchBetterPreset').addEventListener('click', () => {
+        if (state.betterPresetCandidate) onPresetChange(state.betterPresetCandidate);
+        closeModal('mappingAlertModal');
+      });
+      $('btnProceedAnyway').addEventListener('click', () => { closeModal('mappingAlertModal'); runComparison(true); });
+      $('btnOpenSettingsFromAlert').addEventListener('click', () => { closeModal('mappingAlertModal'); toggleSettingsPanel(true); });
+
+      $('summaryTbody').addEventListener('click', (e) => {
+        const tr = e.target.closest('[data-sum-cat]');
+        if (!tr) return;
+        const cat = tr.dataset.sumCat;
+        $('detailCatFilter').value = $('detailCatFilter').value === cat ? 'ALL' : cat;
+        renderSummaryTable();
+        renderDetailSection();
+      });
+      $('summaryTfoot').addEventListener('click', () => {
+        if ($('detailCatFilter').value === 'ALL') return;
+        $('detailCatFilter').value = 'ALL';
+        renderSummaryTable();
+        renderDetailSection();
+      });
+
+      $('tabCheck').addEventListener('click', () => { state.activeTab = 'check'; renderDetailSection(); });
+      $('tabMatched').addEventListener('click', () => { state.activeTab = 'matched'; renderDetailSection(); });
+      $('tabZero').addEventListener('click', () => { state.activeTab = 'zero'; renderDetailSection(); });
+      $('detailCatFilter').addEventListener('change', () => { renderSummaryTable(); renderDetailSection(); });
+      $('detailTypeFilter').addEventListener('change', () => renderDetailSection());
+      $('detailSearchInput').addEventListener('input', () => {
+        clearTimeout(state.searchDebounceTimer);
+        state.searchDebounceTimer = setTimeout(() => renderDetailSection(), 160);
+      });
+      $('btnClearActiveFilters').addEventListener('click', () => {
+        $('detailCatFilter').value = 'ALL';
+        $('detailTypeFilter').value = 'ALL';
+        $('detailSearchInput').value = '';
+        renderSummaryTable();
+        renderDetailSection();
+      });
+
+      $('btnBulkToggleCheck').addEventListener('click', () => {
+        if (!state.result || state.activeTab !== 'check') return;
+        const list = getFilteredList('check');
+        if (!list.length) return;
+        const allChecked = list.every((x) => state.reviews[x.id]?.checked);
+        const nextVal = !allChecked;
+        list.forEach((x) => { state.reviews[x.id] = { ...(state.reviews[x.id] || {}), checked: nextVal }; });
+        saveReviewsToStorage();
+        renderResultUI();
+        showToast(`${list.length}건을 일괄 ${nextVal ? '확인 완료' : '미확인 해제'} 처리했습니다.`, 'success');
+      });
+
+      $('detailThead').addEventListener('click', (e) => {
+        const th = e.target.closest('[data-sort]');
+        if (!th) return;
+        const k = th.dataset.sort;
+        if (state.sortState.key === k) state.sortState.dir = state.sortState.dir === 'asc' ? 'desc' : 'asc';
+        else state.sortState = { key: k, dir: 'asc' };
+        renderDetailSection();
+      });
+
+      // 체크박스 부분 갱신 최적화 (전체 재렌더링 방지)
+      $('detailTbody').addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-review-check]');
+        if (!chk) return;
+        const id = chk.dataset.reviewCheck;
+        state.reviews[id] = { ...(state.reviews[id] || {}), checked: chk.checked };
+        saveReviewsToStorage();
+        const curType = $('detailTypeFilter').value;
+        if (curType === 'UNCHECKED' || curType === 'CHECKED') {
+          renderResultUI();
+        } else {
+          const tr = chk.closest('tr');
+          if (tr) tr.className = chk.checked ? 'bg-slate-50/70 text-slate-400' : 'hover:bg-slate-50/60';
+          updateCheckedKpiOnly();
+        }
+      });
+
+      $('detailTbody').addEventListener('input', (e) => {
+        const inp = e.target.closest('[data-review-memo]');
+        if (!inp) return;
+        const id = inp.dataset.reviewMemo;
+        state.reviews[id] = { ...(state.reviews[id] || {}), memo: inp.value };
+        clearTimeout(state.memoSaveTimer);
+        state.memoSaveTimer = setTimeout(saveReviewsToStorage, 250);
+      });
+      $('detailTbody').addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const inp = e.target.closest('[data-review-memo]');
+        if (!inp) return;
+        e.preventDefault();
+        saveReviewsToStorage();
+        const all = Array.from($('detailTbody').querySelectorAll('[data-review-memo]'));
+        const idx = all.indexOf(inp);
+        if (idx >= 0 && idx + 1 < all.length) { all[idx + 1].focus(); all[idx + 1].select(); }
+      });
+      window.addEventListener('beforeunload', () => { saveReviewsToStorage(); saveWorkStateToStorage(); });
+
+      $('detailTbody').addEventListener('click', (e) => {
+        const btnManual = e.target.closest('[data-open-manual]');
+        if (btnManual) { openManualMatchModal(btnManual.dataset.openManual); return; }
+
+        const btnCross = e.target.closest('[data-approve-cross]');
+        if (btnCross) {
+          const item = state.result.checks.find((x) => x.id === btnCross.dataset.approveCross);
+          if (item) {
+            state.approvedCrossCats.push({ keyA: item.keyA, keyB: item.keyB });
+            saveWorkStateToStorage();
+            runComparison(true);
+            showToast('비목 불일치 건을 일치 승인했습니다.', 'success');
+          }
+          return;
+        }
+
+        const btnLookup = e.target.closest('[data-lookup]');
+        if (btnLookup) {
+          const sep = btnLookup.dataset.lookup.indexOf(':');
+          openLookupModal(btnLookup.dataset.lookup.slice(0, sep), btnLookup.dataset.lookup.slice(sep + 1));
+          return;
+        }
+
+        const btnUndo = e.target.closest('[data-undo-match]');
+        if (btnUndo) {
+          const m = state.result.matched.find((x) => x.id === btnUndo.dataset.undoMatch);
+          if (!m) return;
+          if (m.isManual) {
+            state.manualMatches = state.manualMatches.filter((x) => !(x.keyA === m.keyA && x.keyB === m.keyB));
+          } else if (m.isCrossApproved) {
+            state.approvedCrossCats = state.approvedCrossCats.filter((x) => !(x.keyA === m.keyA && x.keyB === m.keyB));
+          } else {
+            const keysA = m.keysA || [m.keyA];
+            const keysB = m.keysB || [m.keyB];
+            keysA.forEach((kA) => keysB.forEach((kB) => state.unmatchedOverrides.push({ keyA: kA, keyB: kB })));
+          }
+          saveWorkStateToStorage();
+          runComparison(true);
+          showToast('매칭이 해제되었습니다.', 'info');
+        }
+      });
+
+      $('manualMatchSearch').addEventListener('input', renderManualMatchTable);
+      $('manualMatchSameAmtOnly').addEventListener('change', renderManualMatchTable);
+      $('manualMatchTbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-manual]');
+        if (!btn || !state.manualMatchCtx) return;
+        const pickedKey = btn.dataset.pickManual;
+        const { item, isSourceA } = state.manualMatchCtx;
+        state.manualMatches.push(isSourceA ? { keyA: item.keyA, keyB: pickedKey } : { keyA: pickedKey, keyB: item.keyB });
+        saveWorkStateToStorage();
+        closeModal('manualMatchModal');
+        runComparison(true);
+        showToast('수동 매칭이 적용되었습니다.', 'success');
+      });
+
+      ['lookupStart', 'lookupEnd', 'lookupSearch'].forEach((id) => $(id).addEventListener('input', renderLookupTable));
+      $('btnLookupRange30').addEventListener('click', () => {
+        if (!state.lookupCtx) return;
+        $('lookupStart').value = addDaysStr(state.lookupCtx.item.date, -30);
+        $('lookupEnd').value = addDaysStr(state.lookupCtx.item.date, 30);
+        renderLookupTable();
+      });
+      $('btnLookupRangeAll').addEventListener('click', () => { $('lookupStart').value = ''; $('lookupEnd').value = ''; renderLookupTable(); });
+
+      $('btnDownloadExcel').addEventListener('click', downloadExcel);
+      $('btnExportSnapshot').addEventListener('click', () => {
+        const today = new Date().toISOString().slice(0, 10);
+        downloadJsonFile({
+          type: 'rc_task_snapshot', exportedAt: today,
+          reviews: state.reviews, manualMatches: state.manualMatches,
+          approvedCrossCats: state.approvedCrossCats, unmatchedOverrides: state.unmatchedOverrides,
+        }, `연구비점검_과제검토_${today}.json`);
+        showToast('과제 검토 스냅샷이 저장되었습니다.', 'success');
+      });
+      $('btnImportSnapshot').addEventListener('click', () => $('snapshotJsonInput').click());
+      $('snapshotJsonInput').addEventListener('change', (e) => {
+        const f = e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const obj = JSON.parse(String(r.result || '{}'));
+            if (obj.type === 'rc_preset_backup' || obj.presets) {
+              showToast('이 파일은 프리셋 백업입니다. 세부 설정의 [JSON·이전HTML 불러오기]를 이용해 주세요.', 'warn');
+              return;
+            }
+            if (obj.reviews) state.reviews = { ...state.reviews, ...obj.reviews };
+            if (Array.isArray(obj.manualMatches)) state.manualMatches = obj.manualMatches;
+            if (Array.isArray(obj.approvedCrossCats)) state.approvedCrossCats = obj.approvedCrossCats;
+            if (Array.isArray(obj.unmatchedOverrides)) state.unmatchedOverrides = obj.unmatchedOverrides;
+            saveReviewsToStorage(); saveWorkStateToStorage();
+            if (state.filesA.length && state.filesB.length) runComparison(true);
+            showToast('과제 검토 상태를 불러왔습니다.', 'success');
+          } catch (err) { showToast(`스냅샷 불러오기 실패: ${err.message}`, 'error'); }
+        };
+        r.readAsText(f, 'utf-8');
+      });
+
+      const openLatest = () => {
+        if (location.protocol.startsWith('http')) { location.reload(); return; }
+        window.open(state.lastUpdateInfo?.pageUrl || 'https://gslee-crypto.github.io/research-check-version/', '_blank', 'noopener');
+      };
+      $('btnBannerViewNotes').addEventListener('click', () => openModal('updateModal'));
+      $('btnBannerOpenLatest').addEventListener('click', openLatest);
+      $('btnUpdateOpenLatest').addEventListener('click', openLatest);
+      $('btnBannerDismiss').addEventListener('click', () => $('updateBanner').classList.add('hidden'));
+      $('btnUpdateBackupPreset').addEventListener('click', exportPresetJson);
+      $('btnSkipVersion').addEventListener('click', () => {
+        if (state.lastUpdateInfo?.version) localStorage.setItem(STORAGE_KEYS.SKIP_VERSION, String(state.lastUpdateInfo.version).replace(/^v/i, ''));
+        closeModal('updateModal');
+        $('updateBanner').classList.add('hidden');
+      });
+    }
+
+    /* ==================== 초기화 ==================== */
+    loadPresetsAndState();
+    renderPresetSelects();
+    updateDateFilterPill();
+    bindEvents();
+    checkUpdate(false);
+    setInterval(() => { if (!document.hidden) checkUpdate(false); }, 30 * 60 * 1000);
+  })();
+  </script>
+
+</body></html>
