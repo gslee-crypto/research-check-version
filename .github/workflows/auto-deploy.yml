@@ -27,13 +27,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Update version, index.html and version.json
         id: prep
         run: |
           node << 'EOF'
           const fs = require('fs');
-          const { execSync } = require('child_process');
+          const { execSync, execFileSync } = require('child_process');
 
           // 1. 한국 시간(KST) 기준 날짜 버전 계산 (YYMMDD / YYYY-MM-DD)
           const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
@@ -63,13 +65,44 @@ jobs:
             newVer = `${todayVer}.${patch + 1}`;
           }
 
-          // 3. 업로드된 원본 HTML 찾기 (NFC/NFD 파일명 모두 호환)
-          const htmlFiles = fs.readdirSync('.').filter(
+          // 3. 방금 업로드된 최신 HTML 파일 자동 탐색 (파일명에 버전이 붙어 있어도 자동 인식)
+          const repoFiles = fs.readdirSync('.');
+          const rootHtmlFiles = repoFiles.filter(
             (f) => f.toLowerCase().endsWith('.html') && f !== 'index.html'
           );
-          const srcFile = htmlFiles.find((f) => f.normalize('NFC') === '연구비_집행내역_점검.html')
-            || htmlFiles[0]
-            || (fs.existsSync('index.html') ? 'index.html' : '');
+
+          let srcFile = '';
+          try {
+            const changed = execFileSync(
+              'git',
+              ['-c', 'core.quotepath=false', 'diff-tree', '--no-commit-id', '--name-only', '--diff-filter=AM', '-r', 'HEAD'],
+              { encoding: 'utf8' }
+            )
+              .split(/\r?\n/)
+              .map((f) => f.trim())
+              .filter((f) => f && f.toLowerCase().endsWith('.html') && f !== 'index.html' && !f.includes('/'));
+
+            for (const c of changed) {
+              const matched = rootHtmlFiles.find((rf) => rf === c || rf.normalize('NFC') === c.normalize('NFC'));
+              if (matched) {
+                srcFile = matched;
+                break;
+              }
+            }
+          } catch {}
+
+          // 수동 실행(workflow_dispatch) 등일 때는 가장 최근 커밋된 HTML 파일 선택
+          if (!srcFile && rootHtmlFiles.length) {
+            rootHtmlFiles.sort((a, b) => {
+              const ta = Number(execFileSync('git', ['log', '-1', '--format=%ct', '--', a], { encoding: 'utf8' }).trim()) || 0;
+              const tb = Number(execFileSync('git', ['log', '-1', '--format=%ct', '--', b], { encoding: 'utf8' }).trim()) || 0;
+              return tb - ta;
+            });
+            srcFile = rootHtmlFiles[0];
+          }
+          if (!srcFile && fs.existsSync('index.html')) {
+            srcFile = 'index.html';
+          }
 
           if (!srcFile) {
             console.error('원본 HTML 파일을 찾을 수 없습니다.');
@@ -86,6 +119,16 @@ jobs:
           html = html.replace(/(상세 사용설명서<\/h3>\s*<span[^>]*>)v[^<]*(<\/span>)/, `$1v${newVer}$2`);
 
           fs.writeFileSync('index.html', html, 'utf8');
+
+          // 구버전 원본 HTML 자동 정리 (저장소에 최신 원본 1개만 유지, 과거 이력은 Git에 안전 보관)
+          if (srcFile !== 'index.html') {
+            for (const f of rootHtmlFiles) {
+              if (f === srcFile) continue;
+              if (f.normalize('NFC').startsWith('연구비_집행내역_점검')) {
+                execFileSync('git', ['rm', '-f', '--', f]);
+              }
+            }
+          }
 
           // 4. Commit 메시지에서 변경 내역(notes) 자동 추출
           const rawMsg = execSync('git log -1 --pretty=%B', { encoding: 'utf8' }).trim();
