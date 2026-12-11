@@ -1,8 +1,8 @@
 {
-  "version": "261211.5",
+  "version": "261211.6",
   "releaseDate": "2026-12-11",
   "pageUrl": "https://gslee-crypto.github.io/research-check-version/",
   "notes": [
-    "스크립트 구문 오류(SyntaxError) 해결 및 전체 코드 무결성 재정비"
+    "상세 사용설명서 전체 항목 복구·보강 및 모달 편의성 개선"
   ]
 }
